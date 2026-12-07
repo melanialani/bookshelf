@@ -49,7 +49,7 @@ Your library (catalog, progress, categories) is always remembered. Only access t
 
 ## Run locally
 ```powershell
-python -m http.server 4008
+python -m http.server 4008 --bind 127.0.0.1
 ```
 Open http://localhost:4008.
 

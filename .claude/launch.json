@@ -4,7 +4,7 @@
     {
       "name": "web-reader",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "4008"],
+      "runtimeArgs": ["-m", "http.server", "4008", "--bind", "127.0.0.1"],
       "port": 4008
     }
   ]

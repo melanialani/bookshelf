@@ -10,7 +10,7 @@ Details for each area live in `.claude/rules/` (they load when you touch matchin
 - Data in IndexedDB (`js/db.js`): metadata, small cover thumbnails, folder handles, relative paths.
 
 ## Dev server
-- Port **4008**: `python -m http.server 4008` (`.claude/launch.json`).
+- Port **4008**, localhost only: `python -m http.server 4008 --bind 127.0.0.1` (`.claude/launch.json`). Never expose it on the LAN.
 
 ## Core rules
 1. **Never break saved data.** Don't rename the database, stores, `kv` keys, or backup app id. New fields need defaults; old backups must still restore. → `.claude/rules/data-safety.md`
