@@ -253,6 +253,17 @@ h1, h2, h3, p { margin: 0; }
   padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600;
 }
 .cover-small .cover-badge { font-size: 0; padding: 2px; gap: 0; }
+/* Blurred cover: the scale hides the soft edge the blur leaves at the border. */
+.cover-blurred img { filter: blur(14px); transform: scale(1.15); }
+.cover-reveal {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 11px; font-weight: 600;
+  /* Sits on the cover image, not on a themed surface: a dark scrim keeps the white label readable in both themes. */
+  background: rgb(0 0 0 / 38%); color: #fff;
+}
+.cover-reveal:hover { background: rgb(0 0 0 / 52%); }
+.cover-reveal:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cover-small .cover-reveal-text { display: none; }
 
 /* ---------- Grid ---------- */
 .book-grid {

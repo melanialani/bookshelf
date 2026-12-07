@@ -54,6 +54,8 @@ const view = {
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const searchCache = new WeakMap();
 const coverUrls = new Map();
+// Covers revealed with the eye button stay visible until the page reloads.
+const revealedCoverIds = new Set();
 let els = {};
 let handlers = {};
 let currentList = [];
@@ -135,13 +137,38 @@ export function forgetCover(id) {
   coverUrls.delete(id);
 }
 
+function isCoverHidden(bookId) {
+  return state.settings.blurCovers && !revealedCoverIds.has(bookId);
+}
+
+// A deliberate tap on the eye shows the cover; a plain tap on the card still opens the book.
+function revealButton() {
+  return h('button', {
+    class: 'cover-reveal', type: 'button', title: 'Reveal cover', 'aria-label': 'Reveal cover', dataset: { action: 'reveal-cover' },
+  }, icon('eye', 20), h('span', { class: 'cover-reveal-text' }, 'Cover hidden'));
+}
+
+// Unblurs every copy of this book's cover on screen (grid or list, and the details dialog).
+function revealCover(bookId) {
+  revealedCoverIds.add(bookId);
+  document.querySelectorAll('.cover-blurred').forEach((wrap) => {
+    if (wrap.dataset.coverOf !== bookId) return;
+    wrap.classList.remove('cover-blurred');
+    wrap.querySelector('.cover-reveal')?.remove();
+  });
+}
+
 function coverElement(book, className = 'cover') {
-  const wrap = h('div', { class: className });
+  const wrap = h('div', { class: className, dataset: { coverOf: book.id } });
   if (book.hasCover && state.settings.coverMode !== 'off') {
     const img = h('img', { alt: '', decoding: 'async', dataset: { coverId: book.id } });
     if (coverUrls.has(book.id)) img.src = coverUrls.get(book.id);
     else coverObserver.observe(img);
     wrap.append(img);
+    if (isCoverHidden(book.id)) {
+      wrap.classList.add('cover-blurred');
+      wrap.append(revealButton());
+    }
   } else {
     wrap.append(placeholderCover(book));
   }
@@ -583,6 +610,10 @@ export function openBookDetails(id) {
   modal.dialog.addEventListener('click', (event) => {
     const target = event.target.closest('[data-action]');
     if (!target) return;
+    if (target.dataset.action === 'reveal-cover') {
+      revealCover(book.id);
+      return;
+    }
     modal.close();
     view.shelf = 'all';
     setFilter(target.dataset.action, target.dataset.value);
@@ -609,6 +640,11 @@ function handleListClick(event) {
 
   if (item.dataset.longPressed) {
     delete item.dataset.longPressed;
+    return;
+  }
+  // Revealing a cover works in selection mode too, without toggling the selection.
+  if (actionTarget?.dataset.action === 'reveal-cover') {
+    revealCover(id);
     return;
   }
   if (actionTarget && !view.selecting) {

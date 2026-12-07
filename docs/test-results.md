@@ -1,5 +1,32 @@
 # Test results
 
+## 2026-12-07 — Blurred covers with an eye button (`blurCovers` setting)
+
+Environment: browser pane (Chromium) at `http://127.0.0.1:4008`. The pane's `localhost:4008` database stopped answering (`indexedDB.open('web-reader')` hung, even after reopening the pane), so the UI flows ran on the `127.0.0.1` origin, which has its own storage. Pane responsive width (~615 px, dark) and the mobile preset (375×812, light). Three generated EPUBs went in through `scanEntries`: two with a cover, one without.
+
+### Unit tests
+- **152 of 152 passed** (85 positive, 67 negative), 2 of them new. `node --check` is clean.
+
+| Date | Suite / flow | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|---|
+| 2026-12-07 | state | Default and old saved settings (no `blurCovers`) | positive | `blurCovers` is `true`, other saved values kept | same | PASS |
+| 2026-12-07 | state | Saved `blurCovers: false` | negative | Stays `false` | same | PASS |
+| 2026-12-07 | UI | Library grid with blur on | positive | 2 covers blurred (`blur(14px)`) with eye and "Cover hidden"; placeholder not blurred | same | PASS |
+| 2026-12-07 | UI | Click the eye on a grid cover | positive | Only that cover unblurs; book doesn't open | same | PASS |
+| 2026-12-07 | UI | Switch to list view, then back to grid | positive | Revealed cover stays clear, other stays blurred; label hidden on the small list cover | same | PASS |
+| 2026-12-07 | UI | Book details of a blurred book → eye | positive | Details cover blurred; eye unblurs it, dialog stays open, grid copy unblurs too | same | PASS |
+| 2026-12-07 | UI | Reload the page | positive | Revealed covers blurred again | 2 blurred | PASS |
+| 2026-12-07 | UI | Select mode → click the eye | negative | Cover unblurs, nothing gets selected | 0 selected | PASS |
+| 2026-12-07 | UI | Settings → turn "Blur covers" off | positive | Saved as `false`; no blur or eye in the grid | same | PASS |
+| 2026-12-07 | UI | Turn "Show cover thumbnails" off | negative | "Blur covers" switch disabled; enabled again when thumbnails are back on | same | PASS |
+| 2026-12-07 | UI | Blur off, then reload | positive | Choice kept; no blur after reload | same | PASS |
+| 2026-12-07 | UI | Mobile 375×812, light theme | positive | Blur overlay readable; (i) button stays on top and clickable; tapping the eye reveals without opening | same | PASS |
+| 2026-12-07 | UI | Mobile: tap a blurred book's title | negative | Book opens as usual (not blocked by the blur) | Open flow started ("Can't open this book yet", expected after a reload clears session files) | PASS |
+
+### Not tested
+- Real phone and Firefox: not available here. The blur is plain CSS `filter`, which both support.
+- Test data was removed afterwards (database, session storage, service worker and caches on `127.0.0.1:4008`). The stuck `web-reader` database on the pane's `localhost:4008` couldn't be deleted (the delete hung too). It only held default settings and is separate from your own browser.
+
 ## 2026-12-07 — Lasting Shelfmaster links (`#shelfmaster=<id>`)
 
 Environment: browser pane (Chromium) at `http://localhost:4008`, with Shelfmaster's server (4010) and web app (4005) running and Shelfmaster's login gate switched off. Server CORS checked with `curl`.

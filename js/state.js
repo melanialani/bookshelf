@@ -7,6 +7,7 @@ export const FAVORITES_ID = 'fav';
 
 const DEFAULT_SETTINGS = {
   coverMode: 'thumb', // 'thumb' | 'off'
+  blurCovers: true, // covers stay blurred until the eye button reveals them
   libraryView: 'grid', // 'grid' | 'list'
   librarySort: 'recent-read',
   reader: DEFAULT_READER_SETTINGS,
@@ -35,7 +36,8 @@ export function statusPatch(book, status) {
   };
 }
 
-function mergeSettings(saved) {
+// Exported for tests: old saves must get defaults for fields added later.
+export function mergeSettings(saved) {
   return {
     ...structuredClone(DEFAULT_SETTINGS),
     ...(saved || {}),

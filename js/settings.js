@@ -87,6 +87,16 @@ export async function openSettingsModal() {
       },
     });
 
+    const blurToggle = switchControl({
+      checked: state.settings.blurCovers,
+      label: 'Blur covers',
+      onChange: async (checked) => {
+        await state.setSettings({ blurCovers: checked });
+        render();
+      },
+    });
+    blurToggle.disabled = state.settings.coverMode === 'off';
+
     const clearCovers = h('button', {
       class: 'btn small',
       type: 'button',
@@ -122,6 +132,9 @@ export async function openSettingsModal() {
         settingRow('Show cover thumbnails',
           `Stores a small thumbnail per book (about 5–8 KB each). Stored now: ${formatNumber(covers.count)} covers, ${formatBytes(covers.bytes)}.`,
           coverToggle),
+        settingRow('Blur covers',
+          'Covers stay blurred until you tap the eye button. A revealed cover stays visible until the app reloads.',
+          blurToggle),
         settingRow('Stored covers', 'Free space by deleting all thumbnails.', clearCovers),
         settingRow('Folder access',
           supportsFolderHandles

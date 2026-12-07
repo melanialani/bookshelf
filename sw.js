@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION whenever any asset changes.
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE = `web-reader-${VERSION}`;
 
 const ASSETS = [

@@ -58,6 +58,7 @@ const PATHS = {
   cards: '<rect x="3" y="7" width="13" height="13" rx="2"/><path d="M7 4h11a2 2 0 0 1 2 2v11"/>',
   flame: '<path d="M12 21c-3.6 0-6-2.4-6-5.6 0-3.2 2.4-5 3.5-7.9.6 1.6 1.6 2.5 2.5 2.9C12 7 13 4.5 15 3c-.3 2.6 3 5.6 3 9.9 0 4.4-2.5 8.1-6 8.1z"/>',
   autoTurn: '<path d="M4 5.5h7v13H4zM13 5.5h7v13h-7z"/><path d="m15.5 10 2 2-2 2"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
 };
 
 export function icon(name, size = 20) {
