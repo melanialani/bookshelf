@@ -257,7 +257,7 @@ function finish(api, message) {
 export function startReadAloud(api, { from = null } = {}) {
   if (!supportsSpeech || !api.session) return;
   const bar = buildToolbar(api);
-  const mode = { toolbar: bar, stop: () => cleanUp(api) };
+  const mode = { name: 'readAloud', toolbar: bar, stop: () => cleanUp(api) };
   api.startMode(mode); // stops auto page turn or an earlier reading
   toolbar.mode = mode;
 

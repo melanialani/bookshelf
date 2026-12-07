@@ -1,6 +1,6 @@
 {
-  "name": "Web Reader",
-  "short_name": "Reader",
+  "name": "Bookshelf",
+  "short_name": "Bookshelf",
   "description": "Offline EPUB reader. Your books stay on your device.",
   "start_url": "./",
   "scope": "./",

@@ -1,5 +1,111 @@
 # Test results
 
+## 2026-12-07 — Faster import, time-left estimate, "Bookshelf" name
+
+Environment: browser pane (Chromium) at desktop and 375×812; Firefox 161 headless for unit tests. All test data was in `web-reader-test`, or in the pane's `web-reader` database, which was deleted afterwards.
+
+### Unit tests
+- **132 of 132 passed in Chrome and in Firefox 161** (74 positive, 58 negative). `node --check` is clean.
+
+| Date | Suite | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|---|
+| 2026-12-07 | scanner | preparedInOrder keeps the original order (uneven delays) | positive | input order | same | PASS |
+| 2026-12-07 | scanner | preparedInOrder runs at most `limit` at once | positive | highest 4 | 4 | PASS |
+| 2026-12-07 | scanner | preparedInOrder passes a failed item on as `{ error }`, continues | negative | error in place, others ok | same | PASS |
+| 2026-12-07 | scanner | preparedInOrder with no items | negative | nothing | same | PASS |
+| 2026-12-07 | scanner | many files with a renamed copy of book 1 | negative | 5 added, 1 duplicate | same | PASS after fix |
+| 2026-12-07 | scanner | all earlier scanner tests (relink, missing, broken files, cancel) | both | unchanged | same | PASS after fix |
+| 2026-12-07 | format | formatTimeLeft seconds / minutes | positive | about 28 s / 20 min / 50 s / 2 min left | same | PASS |
+| 2026-12-07 | format | formatTimeLeft too early, finished, bad input | negative | empty | same | PASS |
+
+### Import speed (Chromium on PC, 150 generated books, each with a 1.7 MB cover)
+| Version | Run 1 | Run 2 |
+|---|---|---|
+| One book at a time (old) | 8.4 s | 10.6 s |
+| 4 books ahead (new) | 6.3 s | 6.5 s |
+
+The gain is about 30–40%. Making thumbnails and saving stay one at a time. Phones are not measured; there, file reads overlapping should help more than CPU.
+
+### UI flows
+| Date | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|
+| 2026-12-07 | Import 150 books with the progress dialog | positive | count, then "· about N s left", ends at "150 of 150" | "36 of 150 · about 5 s left" … "150 of 150"; 150 added | PASS |
+| 2026-12-07 | First updates of the dialog | negative | no estimate before 3 books | "0 of 150" … "3 of 150" | PASS |
+| 2026-12-07 | Stop at book 10 (mobile 375×812, full rescan) | negative | "Stopping…", only finished books saved, nothing marked missing | 11 added, cancelled, 0 missing | PASS |
+| 2026-12-07 | Long folder name and path on mobile, 1.500 books | positive | label "84 of 1.500 · about 34 s left", path truncated | same | PASS |
+
+### Bugs found and fixed
+- The new loop read `prepared.file` instead of `prepared.value.file`, so every book failed (8 scanner tests). PASS after fix.
+- Older bug: a renamed copy of a book added earlier in the same scan was added twice, because that book wasn't saved yet. It now counts as a duplicate. PASS after fix.
+
+### Not tested
+- Import speed on an Android phone: no device here. The pane was hidden during part of the test, so the time-based Stop was replaced by clicking Stop at a fixed book.
+
+## 2026-12-07 — Phase 4 (reading goals, tap zones, page turn animation, Firefox)
+
+Environment:
+- Claude desktop browser pane (Chromium), desktop and mobile 375×812.
+- Firefox 161 for Windows, headless, driven through WebDriver BiDi. No download needed: it's the installed Firefox.
+- The pane's `web-reader` database held only test data and was emptied afterwards. Goals, tap zones, and animation were reset to their defaults.
+
+### Unit tests — `tests/index.html`
+- **125 of 125 passed in Chrome and in Firefox 161** (71 positive, 54 negative).
+- `node --check` is clean for every file in `js/`, `sw.js`, and `tests/`.
+
+| Date | Suite | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|---|
+| 2026-12-07 | reader-controls | default zones match `tapMode` sides / next | positive | prev·menu·next per row; 6× next | same | PASS |
+| 2026-12-07 | reader-controls | a valid saved grid is used | positive | saved grid | same | PASS |
+| 2026-12-07 | reader-controls | missing / short / unknown grid falls back (older saves) | negative | default from `tapMode` | same | PASS |
+| 2026-12-07 | reader-controls | zoneAt rows and columns | positive | 0, 4, 8, 2 | same | PASS |
+| 2026-12-07 | reader-controls | zoneAt clamps edges and outside taps | negative | 8, 6, 0 | same | PASS |
+| 2026-12-07 | reader-controls | every action has a label; new settings have defaults | positive | `tapZones: null`, valid animation | same | PASS |
+| 2026-12-07 | reader-controls | slide keyframes follow direction; fade ends opaque | positive | ±40px, opacity 1 | same | PASS |
+| 2026-12-07 | reader-controls | none / unknown / missing style | negative | no keyframes | same | PASS |
+| 2026-12-07 | reading-stats | goalProgress fraction and met, never overfills | positive | 0,5 / 1 met / 1 met | same | PASS |
+| 2026-12-07 | reading-stats | goalProgress with no goal or negative time | negative | 0, not met | same | PASS |
+| 2026-12-07 | reading-stats | booksFinishedIn counts the year (31 Dec 23:00 included) | positive | 2026: 2, 2025: 1 | same | PASS |
+| 2026-12-07 | reading-stats | no finish date / not finished / empty | negative | 0 | 0 | PASS |
+| 2026-12-07 | state | finishing records the date once | positive | first date kept | same | PASS |
+| 2026-12-07 | state | unread / reading clears the date | negative | null, progress 0 | same | PASS |
+| 2026-12-07 | backup | newer progress brings `finishedAt` | positive | 500 | 500 | PASS |
+| 2026-12-07 | backup | format 2 book without `finishedAt` | negative | null | null | PASS |
+
+### UI flows
+
+| Date | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|
+| 2026-12-07 | Goals: 12 of 30 min, 1 of 12 books (book from 2025 and book without a date not counted) | positive | rings 40% and 8% | same | PASS |
+| 2026-12-07 | Goals chart: dashed goal line, green bars for days that reached it, legend, tooltip "goal reached" | positive | as listed | same | PASS |
+| 2026-12-07 | Set goals dialog: outside click | negative | stays open | stays open | PASS |
+| 2026-12-07 | Set goals: daily 30 → 10, Save | positive | "Goal reached today!", saved | same | PASS |
+| 2026-12-07 | Goals Off (0) | negative | "No goal set", no goal line or legend | same | PASS |
+| 2026-12-07 | Finishing a book (reaching the end) records `finishedAt` | positive | status finished + date | same | PASS |
+| 2026-12-07 | Tap right / left / middle (default grid) | positive | next, previous, menu | same | PASS |
+| 2026-12-07 | Custom grid: top-right bookmark, top-left nothing, bottom-right auto turn (tap again stops) | positive | bookmark toast; nothing; toolbar on/off | same | PASS |
+| 2026-12-07 | Tap zones settings: change a dropdown, Reset | positive | saved; back to default (null) | same | PASS |
+| 2026-12-07 | Slide animation forward and back; fade; none | positive | +40px / −40px / fade / no animation | same | PASS after fix |
+| 2026-12-07 | Previous on the first page | negative | no move, no animation | same | PASS |
+| 2026-12-07 | `nextPage()` (auto turn, read aloud) across chapters and at the end of the book | positive / negative | 9 turns, then false | same | PASS |
+| 2026-12-07 | Mobile 375×812: goal cards, Layout (animation), Controls (tap grid) | positive | no horizontal overflow | fits (grid 300 px) | PASS |
+| 2026-12-07 | Firefox: import a book (file input route), cover, open, page turn + animation, tap zones, menu | positive | works | same | PASS |
+| 2026-12-07 | Firefox: Read aloud building blocks (91 sentences, CSS Highlight API present), dictionary lookup, statistics | positive | works | same | PASS |
+| 2026-12-07 | Firefox screenshots: library, statistics with goals, tap grid, 6-button selection popover | positive | same layout as Chrome | same | PASS |
+| 2026-12-07 | Service worker v3 → v4 | positive | v3 deleted, v4 holds all 52 ASSETS | same | PASS |
+| 2026-12-07 | GitHub Pages: https://melanialani.github.io/bookshelf/ | positive | loads, SW active, 50 files cached (v3 push) | same | PASS |
+
+### Bugs found and fixed during testing
+- The page turn animation was first tied to the `relocated` event, which can come about 1 s late (for example in a background tab). `turn()` now waits for epub.js, checks that the location really changed, and animates right away. That also removed a `pendingTurn` flag, and `nextPage()` now reuses `turn()`.
+- The tap zone grid was too tall on phones. It is now at most 300 px wide.
+
+### Notes and not tested
+- **Firefox:** tested only Firefox for PC (161, headless).
+  - Firefox for Android was not tested.
+  - Headless Firefox has no voices, so speech itself wasn't heard. The sentence splitting and the highlight API were checked.
+  - Folder memory is a Chromium-only feature, as before. Firefox picks the folder or files once per session.
+- **Older books:** books finished before this phase have no finish date, so they don't count toward the yearly goal.
+- **Tap zones:** the side columns are now one third of the width each. The old side area was 28%.
+
 ## 2026-12-07 — Phase 3 (dictionary, read aloud, vocabulary, statistics, auto page turn, colors)
 
 Environment: Claude desktop browser pane (Chromium), desktop 1024×768 and mobile 375×812, light and dark. Test books generated in the browser with `makeEpub`. The pane's `web-reader` database held only test data and was emptied afterwards.

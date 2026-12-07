@@ -16,9 +16,9 @@ test('accepts current and older backup formats', 'positive', () => {
 });
 
 test('rejects files from another app or without books', 'negative', () => {
-  assert.throws(() => validateBackup({ app: 'other', format: 2, books: [] }), /not a Web Reader backup/);
-  assert.throws(() => validateBackup({ app: 'web-reader', format: 2 }), /not a Web Reader backup/);
-  assert.throws(() => validateBackup(null), /not a Web Reader backup/);
+  assert.throws(() => validateBackup({ app: 'other', format: 2, books: [] }), /not a Bookshelf backup/);
+  assert.throws(() => validateBackup({ app: 'web-reader', format: 2 }), /not a Bookshelf backup/);
+  assert.throws(() => validateBackup(null), /not a Bookshelf backup/);
 });
 
 test('rejects unknown and newer formats', 'negative', () => {
@@ -90,4 +90,18 @@ test('an older backup without words or statistics still merges', 'negative', () 
   assert.deepEqual(plan.vocabulary, []);
   assert.deepEqual(plan.readingDays, []);
   assert.equal(plan.books.length, 1);
+});
+
+test('merge brings the finish date along with newer progress', 'positive', () => {
+  const books = new Map([['b1', { id: 'b1', status: 'reading', lastReadAt: 100, categoryId: null }]]);
+  const plan = planMerge(current({ books }), payload({
+    books: [{ id: 'b1', status: 'finished', finishedAt: 500, lastReadAt: 500 }],
+  }));
+  assert.equal(plan.books[0].finishedAt, 500);
+});
+
+test('merge from an older backup without finish dates sets none', 'negative', () => {
+  const books = new Map([['b1', { id: 'b1', status: 'reading', lastReadAt: 100, categoryId: null }]]);
+  const plan = planMerge(current({ books }), payload({ format: 2, books: [{ id: 'b1', status: 'finished', lastReadAt: 500 }] }));
+  assert.equal(plan.books[0].finishedAt, null);
 });

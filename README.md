@@ -1,4 +1,4 @@
-# Web Reader
+# Bookshelf
 
 An offline EPUB reader that runs in the browser. Your books stay on your device: the app reads them from your folder and remembers where they are. Nothing is uploaded.
 
@@ -16,13 +16,14 @@ An offline EPUB reader that runs in the browser. Your books stay on your device:
 - **Reader:**
   - Pages (two columns on wide screens) or scroll layout.
   - Tap left/right or swipe to turn pages; tap the center for controls. Keyboard arrows work too.
+  - Page turn animation: slide, fade, or none.
   - Table of contents, position slider, and progress %. Your position is saved automatically.
 - **Display (Aa):**
   - Text: font (built-in or your own uploaded `.ttf/.otf/.woff`), size, bold, line / paragraph spacing, first-line indent, letter and word spacing, alignment, hyphenation.
   - Colors: 6 themes (Light, Sepia, Eye care, Gray, Dark, Black), your own text / background / link colors, background image (fill or tile), dim screen, or the book's own colors.
   - **Save current look as theme**, and switch between saved themes.
   - Layout: pages or scroll, two pages on wide screens, top / bottom / left / right margins, gap between pages.
-  - Controls: tap mode (sides or "both sides = next"), status bar with clock and %, keep screen on.
+  - Controls: **tap zones** (a 3×3 grid; each zone can turn pages, show the menu, bookmark, start Read aloud or Auto turn, or do nothing), status bar with clock and %, keep screen on.
 - **Highlights, underlines, notes, bookmarks:** select text for 5 highlight colors, underline, note, copy, or search. Tap a mark to recolor, edit the note, or delete it. Lists with color filter and jump-to. **Export notes** as Markdown.
 - **Search in book** across all chapters, with the hit highlighted on the page.
 - **Text replacement:** find → replace rules (match case, whole word, regular expression), for one book or all books, with a live preview. They change what you see and search, never the file.
@@ -31,6 +32,7 @@ An offline EPUB reader that runs in the browser. Your books stay on your device:
 - **Read aloud:** the reader menu (or **Read** on selected text) reads the book with your device's voices, highlights the sentence being read, and turns pages by itself. Pause, speed, and a sleep timer (15–60 minutes). Voice, speed, and pitch in Display › Controls.
 - **Auto page turn:** turns the page every few seconds (page mode) or scrolls slowly (scroll mode).
 - **Reading statistics:** time read today, in the last 7 days, and in total, your reading streak, a 14-day chart, and your most read books.
+- **Reading goals:** minutes per day and books per year, shown as progress rings. Days that reach the goal are green in the chart.
 - **Colorful:** shelves, categories, tags, and parts of speech each have their own color, in light and dark mode.
 - **Full screen** from the reader menu.
 - **Backup & restore** to a `.json` file (library, progress, highlights, notes, bookmarks, themes, rules, uploaded fonts and images, vocabulary, reading statistics), for moving to a new phone. A reminder appears if you haven't backed up in 7 days.
@@ -41,7 +43,7 @@ An offline EPUB reader that runs in the browser. Your books stay on your device:
 |---|---|
 | Chrome / Edge on PC | Remembers your folders. Books open straight from disk. |
 | Chrome on Android | Remembers folders where the browser supports it. Otherwise you pick the folder once per session. |
-| Firefox (PC / Android) | Pick the folder (or the files) once per session. |
+| Firefox (PC / Android) | Pick the folder (or the files) once per session. Everything else works the same (tested on Firefox 161 for PC). |
 
 Your library (catalog, progress, categories) is always remembered. Only access to the **files** may need a re-pick per session.
 

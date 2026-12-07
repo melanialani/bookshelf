@@ -2,7 +2,7 @@
 // searchable picker, popover menu, toast, and progress dialog.
 
 import { icon } from './icons.js';
-import { formatNumber } from './format.js';
+import { formatNumber, formatTimeLeft } from './format.js';
 
 const PROPERTY_KEYS = new Set(['value', 'checked', 'disabled', 'selected', 'hidden', 'htmlFor', 'indeterminate']);
 
@@ -265,6 +265,8 @@ export function openProgress({ title, cancellable = true }) {
   const label = h('div', { class: 'progress-label' }, 'Starting…');
   const fill = h('div', { class: 'progress-fill' });
   const detail = h('div', { class: 'progress-detail' });
+  // Counting starts after the folder has been searched, so the estimate is timed from the first count.
+  let countStart = null;
   const modal = openModal({
     title,
     className: 'modal-small',
@@ -283,7 +285,11 @@ export function openProgress({ title, cancellable = true }) {
     signal: controller.signal,
     update({ done, total, current, text }) {
       if (text) label.textContent = text;
-      else if (total) label.textContent = `${formatNumber(done)} of ${formatNumber(total)}`;
+      else if (total) {
+        countStart ??= { at: Date.now(), done };
+        const timeLeft = formatTimeLeft(done - countStart.done, total - countStart.done, Date.now() - countStart.at);
+        label.textContent = `${formatNumber(done)} of ${formatNumber(total)}${timeLeft ? ` · ${timeLeft}` : ''}`;
+      }
       fill.style.width = total ? `${Math.round((done / total) * 100)}%` : '0%';
       fill.classList.toggle('indeterminate', !total);
       if (current != null) detail.textContent = current;

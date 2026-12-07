@@ -1,4 +1,4 @@
-# Web Reader — project rules
+# Bookshelf (web-reader) — project rules
 
 **Real website, not a Figma prototype.** An offline EPUB reader PWA on GitHub Pages, used on Android (Chrome) and PC (Chrome/Edge, Firefox). People's libraries live in their browsers, so a careless change can lose real data.
 

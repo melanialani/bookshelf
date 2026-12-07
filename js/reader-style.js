@@ -61,7 +61,9 @@ export const DEFAULT_READER_SETTINGS = {
   marginRight: 16,
   pageGap: 40, // px between the two pages / columns
   // Controls
-  tapMode: 'sides', // 'sides' (left = back, right = next) | 'next' (both sides = next)
+  tapMode: 'sides', // 'sides' (left = back, right = next) | 'next' (both sides = next); seeds the tap zones
+  tapZones: null, // 9 action ids (see reader-tap-zones.js); null = derived from tapMode
+  pageAnimation: 'slide', // 'none' | 'slide' | 'fade' (page mode)
   showStatusBar: true,
   keepAwake: false,
   // Read aloud (text-to-speech)

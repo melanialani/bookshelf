@@ -575,6 +575,14 @@ h1, h2, h3, p { margin: 0; }
 .font-picker { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .font-picker .input { max-width: 200px; }
 
+/* Tap zones grid (Display › Controls): laid out like a page */
+.tap-zones-heading { display: flex; justify-content: space-between; align-items: baseline; }
+.tap-zones {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); aspect-ratio: 1 / 1.15; max-width: 300px;
+}
+.tap-zones .input { width: 100%; height: 100%; min-height: 40px; padding: 4px; text-align: center; text-align-last: center; }
+
 /* Selection / mark popover */
 .reader-popover {
   position: fixed; z-index: 30; display: flex; flex-direction: column; gap: 6px; padding: 8px; max-width: min(360px, calc(100vw - 16px));
@@ -761,6 +769,21 @@ h1, h2, h3, p { margin: 0; }
 .chart-axis { stroke: var(--border); stroke-width: 1; }
 .chart-bar { fill: var(--c-blue); }
 .chart-day.is-today .chart-bar { fill: var(--c-indigo); }
+.chart-day.is-met .chart-bar { fill: var(--c-green); }
+.chart-goal { stroke: var(--c-green); stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--c-green); }
+.legend-line { width: 18px; border-top: 2px dashed var(--c-green); }
+.goal-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.goal-card { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius); border: 1px solid; }
+.goal-ring { width: 56px; height: 56px; flex-shrink: 0; }
+.goal-ring-track { fill: none; stroke: var(--surface-2); stroke-width: 7; }
+.goal-ring-fill { fill: none; stroke: var(--tone); stroke-width: 7; stroke-linecap: round; }
+.goal-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.goal-value { text-align: left; font-size: 19px; color: var(--text); }
+.goal-card .stat-detail { display: inline-flex; align-items: center; gap: 4px; }
+.goal-card.is-met .stat-detail { color: var(--tone); font-weight: 600; }
 .chart-hit { fill: transparent; }
 .chart-day:hover .chart-hit, .chart-day:focus .chart-hit { fill: color-mix(in srgb, var(--text) 6%, transparent); }
 .chart-day:focus { outline: none; }

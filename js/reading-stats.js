@@ -95,6 +95,18 @@ export function summarize(records, today = Date.now()) {
   };
 }
 
+/** Progress toward a goal: fraction 0–1 for the ring, and whether it is reached. A goal of 0 means none. */
+export function goalProgress(value, goal) {
+  if (!(goal > 0)) return { fraction: 0, isMet: false };
+  return { fraction: Math.min(Math.max(value, 0) / goal, 1), isMet: value >= goal };
+}
+
+/** Books finished in a calendar year. Books finished before finish dates were recorded have none and don't count. */
+export function booksFinishedIn(books, year) {
+  return books.filter((book) => book.status === 'finished' && book.finishedAt
+    && new Date(book.finishedAt).getFullYear() === year).length;
+}
+
 // ---------- Storage ----------
 
 export const listReadingDays = () => db.getAll('readingDays');

@@ -1,6 +1,6 @@
 import { suite, test, assert } from './harness.js';
 import {
-  formatNumber, formatPercent, formatBytes, formatDecimal, formatDate, daysSince, dayKey, formatDuration,
+  formatNumber, formatPercent, formatBytes, formatDecimal, formatDate, daysSince, dayKey, formatDuration, formatTimeLeft,
 } from '../js/format.js';
 
 suite('format');
@@ -57,4 +57,18 @@ test('formatDuration handles less than a minute and missing values', 'negative',
   assert.equal(formatDuration(59_999), '< 1 min');
   assert.equal(formatDuration(null), '< 1 min');
   assert.equal(formatDuration(-5000), '< 1 min');
+});
+
+test('formatTimeLeft estimates from the pace so far', 'positive', () => {
+  assert.equal(formatTimeLeft(10, 150, 2000), 'about 28 s left');
+  assert.equal(formatTimeLeft(5, 1000, 6000), 'about 20 min left');
+  assert.equal(formatTimeLeft(100, 150, 100_000), 'about 50 s left');
+  assert.equal(formatTimeLeft(100, 200, 100_000), 'about 2 min left');
+});
+
+test('formatTimeLeft says nothing too early or when done', 'negative', () => {
+  assert.equal(formatTimeLeft(2, 150, 5000), '', 'too few items');
+  assert.equal(formatTimeLeft(20, 150, 800), '', 'too little time');
+  assert.equal(formatTimeLeft(150, 150, 9000), '', 'finished');
+  assert.equal(formatTimeLeft(undefined, 150, 9000), '');
 });

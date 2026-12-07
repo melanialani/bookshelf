@@ -37,15 +37,17 @@
 | `reader-tts.js` | Read aloud: sentence loop, highlight (`::highlight(wr-tts)`), page turning, speed, sleep timer |
 | `reader-autoturn.js` | Auto page turn (page mode) and auto scroll (scroll mode) |
 | `reader-floating.js` | Shared parts of the reader's floating toolbar |
+| `reader-tap-zones.js` | 3×3 tap zone grid: actions, defaults from the older `tapMode`, zone lookup (pure) |
+| `reader-page-turn.js` | Page turn animation (slide / fade) played on the stage after a real page change |
 | `reading-stats.js` | Reading time / pages per day and book (store `readingDays`): pure totals, streak, and the tracker used by the reader |
-| `stats-view.js` | Reading statistics window (stat cards, 14-day SVG chart, most read books) |
+| `stats-view.js` | Reading statistics window (stat cards, goal rings, 14-day SVG chart with the daily goal, most read books) |
 | `colors.js` | **Pure.** Accent palette ids, fixed shelf / part-of-speech colors, `colorForName`, `toneStyle` |
 | `ui.js`, `icons.js`, `format.js` | Shared UI parts, icons, and number/date formatting (`id-ID` numbers, local `dayKey`, durations) |
 
 ## IndexedDB `web-reader` (v3)
 | Store | Key | Content |
 |---|---|---|
-| `books` | `id` | Metadata, `rootId` + `path`, `fileName` + `fileSize`, `categoryId`, `cfi`, `progress`, `status`, `missing` |
+| `books` | `id` | Metadata, `rootId` + `path`, `fileName` + `fileSize`, `categoryId`, `cfi`, `progress`, `status`, `finishedAt` (set when first finished; missing on books finished before phase 4), `missing` |
 | `covers` | `id` | Small WebP thumbnail Blob (max 160×240) |
 | `roots` | `id` | Library folder: `name`, `mode` (`handle` / `folder` / `files`), `handle` (Chromium only) |
 | `categories` | `id` | `name`, `builtin` (`fav` = Favorites) |
@@ -54,12 +56,12 @@
 | `vocabulary` | `id` (= lowercase word) | v3. `word`, `pos`, `definition`, `sentence`, `bookId`, `bookTitle`, `addedAt`, `reviewedAt`, `reviewCount`, `known` |
 | `readingDays` | `id` (= `date|bookId`) | v3. `date` (local `YYYY-MM-DD`), `bookId`, `ms`, `pages` |
 | `locations` | `id` | epub.js location cache per opened book (used for progress %) |
-| `kv` | `key` | `settings` (incl. `reader`, `customThemes`, `replaceRules`), `lastBackupAt`, `lastChangeAt`, `backupSnoozeUntil` |
+| `kv` | `key` | `settings` (incl. `reader`, `customThemes`, `replaceRules`, `dailyGoalMinutes`, `yearlyBookGoal`), `lastBackupAt`, `lastChangeAt`, `backupSnoozeUntil` |
 
 ## Backup file (format 3)
 - JSON with `app: "web-reader"`, `format`, `books`, `categories`, `roots` (without folder handles), `annotations`, `assets` (base64 data URLs), `vocabulary`, `readingDays`, `settings`.
 - Format 1 and 2 files still restore (missing lists count as empty). Newer formats are refused with an "update the app" message.
-- Merge: categories match by id or name; the newer `lastReadAt` wins progress; existing roots, notes and assets are kept; a word reviewed more recently in the backup wins; for the same day and book the longer reading time wins (never added, so restoring twice doesn't double it).
+- Merge: categories match by id or name; the newer `lastReadAt` wins progress (with `status` and `finishedAt`); existing roots, notes and assets are kept; a word reviewed more recently in the backup wins; for the same day and book the longer reading time wins (never added, so restoring twice doesn't double it).
 
 ## Offline dictionary
 - Built from Open English WordNet 2025 (CC BY 4.0) by `tools/build_dictionary.py` into `data/dict/<first two letters>.json` (528 files, about 23 MB) plus `meta.json`. The raw download stays in `tools/.cache/` (ignored).
@@ -73,6 +75,8 @@
 - epub.js accepts one class token per annotation (`wr-highlight`, `wr-underline`, `wr-search-hit`).
 - Replacement rules run in the content hook (text nodes only) before the CSS is injected, and in search.
 - Read aloud speaks one sentence at a time (long utterances get cut off on some browsers) and remembers the last spoken sentence by section and index, so scroll mode never repeats or skips one.
+- Tap zones apply in page mode only; `reader.tapZones` is `null` until edited, and then the grid comes from the older `tapMode`, so existing setups behave the same.
+- Page turns go through `turn()` in `reader.js`, which compares `currentLocation()` before and after and animates only a real move (no animation at the first or last page, none for jumps from the contents or slider).
 - Reading time counts the gaps between reader activity (page turns, taps, keys), each capped at 5 minutes; time with the app in the background doesn't count.
 
 ## Tests
@@ -86,6 +90,9 @@
   2. Same file name and size anywhere in the library.
   3. Same `id` (parsed from metadata).
 - Books of the scanned root that were not found get `missing: true`. Nothing is deleted.
+- A copy of a book already added earlier in the same scan (same `id`) counts as a duplicate.
+- Speed: opening files and reading metadata and covers runs 4 books ahead (`preparedInOrder`), but matching and saving still happen one book at a time in folder order. Results are the same as a one-by-one scan, and Stop discards read-ahead work that was not saved yet.
+- The progress dialog shows a time-left estimate (`formatTimeLeft`) once 3 books and 1.5 s have passed.
 
 ## Storage budget for about 4,000 books
 - Metadata is roughly 1–3 KB per book. Thumbnails are roughly 5–8 KB each.

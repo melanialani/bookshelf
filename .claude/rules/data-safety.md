@@ -19,7 +19,7 @@ paths:
 
 ## Never rename
 - IndexedDB name `web-reader`, its stores (`books`, `covers`, `roots`, `categories`, `annotations`, `locations`, `assets`, `vocabulary`, `readingDays`, `kv`), and `kv` keys (`settings`, `lastBackupAt`, `lastChangeAt`, `backupSnoozeUntil`).
-- Backup app id `web-reader` and existing record fields. Renaming any of these loses data on installed devices.
+- Backup app id `web-reader` and existing record fields. The app is shown as "Bookshelf", but every internal id stays `web-reader`. Renaming any of these loses data on installed devices.
 
 ## Adding data
 - Every new settings field gets a default in `DEFAULT_SETTINGS` / `DEFAULT_READER_SETTINGS`, so `mergeSettings` fills it for old saves.

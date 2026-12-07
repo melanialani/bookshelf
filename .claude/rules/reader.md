@@ -16,4 +16,6 @@ paths:
 - **`relocated` can lag** (it fires on an animation frame, later in a background tab). For "where am I now" use `rendition.currentLocation()` (fall back to `session.lastLocation` when it has no `start`, e.g. mid-scroll). `api.nextPage()` already works this way.
 - **`rendition.off(event, undefined)` throws** inside epub.js. Only call `off` with a handler you registered.
 - **Scroll mode re-creates chapter documents** while scrolling. Track positions by section index (and sentence index), not by `Document` object.
+- **Page turns** go through `turn(direction)`: it awaits epub.js, checks `currentLocation()` moved, and only then plays the animation. Don't call `rendition.next()/prev()` directly from new code.
+- **Tap zones** apply in page mode only (scroll mode: a tap toggles the menu). Actions live in `TAP_HANDLERS` in `reader.js`; ids in `reader-tap-zones.js`.
 - **Floating toolbar:** Read aloud and Auto page turn share one slot (`api.startMode` / `api.endMode`). Starting one ends the other; closing the book or a layout change ends both.

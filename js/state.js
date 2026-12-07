@@ -12,6 +12,8 @@ const DEFAULT_SETTINGS = {
   reader: DEFAULT_READER_SETTINGS,
   customThemes: [], // [{ id, name, values }]
   replaceRules: [], // [{ id, find, replace, regex, caseSensitive, wholeWord, scope, enabled }]
+  dailyGoalMinutes: 0, // reading goal per day; 0 = no goal
+  yearlyBookGoal: 0, // books to finish this year; 0 = no goal
 };
 
 const listeners = new Set();
@@ -21,10 +23,16 @@ export const uid = () => (crypto.randomUUID
   ? crypto.randomUUID()
   : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);
 
+/** When the book was finished: kept from the first time, cleared when it isn't finished anymore. */
+export const finishedAtFor = (book, status, now = Date.now()) => (status === 'finished' ? book.finishedAt || now : null);
+
 // Fields that change when a book's reading status is set by hand.
 export function statusPatch(book, status) {
-  if (status === 'unread') return { status, progress: 0, cfi: null };
-  return { status, progress: book.progress || 0, cfi: book.cfi || null };
+  const finishedAt = finishedAtFor(book, status);
+  if (status === 'unread') return { status, progress: 0, cfi: null, finishedAt };
+  return {
+    status, progress: book.progress || 0, cfi: book.cfi || null, finishedAt,
+  };
 }
 
 function mergeSettings(saved) {

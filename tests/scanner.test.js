@@ -1,5 +1,5 @@
 import { suite, test, assert } from './harness.js';
-import { scanEntries } from '../js/scanner.js';
+import { scanEntries, preparedInOrder } from '../js/scanner.js';
 import { state } from '../js/state.js';
 import { makeEpub, notAnEpub } from './fixtures.js';
 
@@ -82,4 +82,53 @@ test('a cancelled scan does not mark books missing', 'negative', async () => {
   assert.ok(stats.cancelled);
   assert.equal(stats.missing, 0);
   assert.ok(![...state.books.values()][0].missing);
+});
+
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+test('preparedInOrder keeps the original order when later items finish first', 'positive', async () => {
+  const delays = [40, 5, 20, 1, 10];
+  const order = [];
+  for await (const result of preparedInOrder(delays, 3, async (ms) => { await sleep(ms); return ms; })) order.push(result.value);
+  assert.deepEqual(order, delays);
+});
+
+test('preparedInOrder runs at most `limit` items at once', 'positive', async () => {
+  let running = 0;
+  let highest = 0;
+  const work = async () => {
+    running += 1;
+    highest = Math.max(highest, running);
+    await sleep(5);
+    running -= 1;
+  };
+  for await (const result of preparedInOrder([1, 2, 3, 4, 5, 6, 7, 8, 9], 4, work)) assert.ok(!result.error);
+  assert.equal(highest, 4);
+});
+
+test('preparedInOrder passes an error through without stopping the rest', 'negative', async () => {
+  const results = [];
+  const work = async (n) => {
+    if (n === 2) throw new Error('broken file');
+    return n;
+  };
+  for await (const result of preparedInOrder([1, 2, 3], 2, work)) results.push(result.error ? result.error.message : result.value);
+  assert.deepEqual(results, [1, 'broken file', 3]);
+});
+
+test('preparedInOrder with no items yields nothing', 'negative', async () => {
+  let count = 0;
+  for await (const result of preparedInOrder([], 4, async () => 1)) count += result ? 1 : 0;
+  assert.equal(count, 0);
+});
+
+test('a scan with many files still finds each duplicate once', 'negative', async () => {
+  const root = await makeRoot();
+  const files = await Promise.all([1, 2, 3, 4, 5].map((n) => makeEpub({ title: `Book ${n}`, identifier: `urn:same:${n}` })));
+  const copy = new File([files[0]], 'copy-of-book-1.epub');
+  const entries = [...files, copy].map((file, index) => ({ path: `dir${index}/${file.name}`, file }));
+  const stats = await scanEntries(root, entries);
+  assert.equal(stats.added, 5);
+  assert.equal(stats.duplicates, 1);
+  assert.equal(state.books.size, 5);
 });

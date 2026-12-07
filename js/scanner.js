@@ -6,8 +6,33 @@ import { state } from './state.js';
 import { readEpubMetadata, computeBookId } from './epub-meta.js';
 
 const BATCH_SIZE = 50;
+// Books read at the same time. Reading covers is the slow part; 4 at once is about twice as fast
+// on a PC and lets file reads overlap on phones, without holding many large files in memory.
+const PARALLEL_READS = 4;
 const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 const nameSizeKey = (name, size) => `${name.toLowerCase()}|${size}`;
+
+/**
+ * Runs `prepare(item)` for up to `limit` items ahead, but hands the results back one by one in
+ * the original order ({ value } or { error }). The caller decides about each item in order, so
+ * matching and duplicate detection stay exactly as if the items were read one at a time.
+ */
+export async function* preparedInOrder(items, limit, prepare) {
+  const inFlight = [];
+  let nextIndex = 0;
+  const startNext = () => {
+    if (nextIndex >= items.length) return;
+    const item = items[nextIndex];
+    nextIndex += 1;
+    inFlight.push(Promise.resolve().then(() => prepare(item)).then((value) => ({ value }), (error) => ({ error })));
+  };
+  for (let i = 0; i < limit; i += 1) startNext();
+  while (inFlight.length) {
+    const result = await inFlight.shift(); // eslint-disable-line no-await-in-loop
+    startNext();
+    yield result;
+  }
+}
 
 function newBookRecord({ id, meta, file, root, path, categoryId }) {
   return {
@@ -80,27 +105,40 @@ export async function scanEntries(root, entries, {
     if (pendingCovers.length) await db.putMany('covers', pendingCovers.splice(0));
     if (pendingBooks.length) await state.saveBooks(pendingBooks.splice(0));
   };
+  const findKnownBook = (path, file) => {
+    const atPath = byRootPath.get(path);
+    return atPath && atPath.fileSize === file.size ? atPath : byNameSize.get(nameSizeKey(file.name, file.size));
+  };
 
-  for (let i = 0; i < entries.length; i += 1) {
+  // The slow part (opening the file, reading metadata and the cover) runs a few books ahead.
+  const readAhead = async (entry) => {
+    const file = entry.file || await entry.getFile();
+    const needsMeta = !findKnownBook(entry.path, file) || refreshMeta;
+    return { file, meta: needsMeta ? await readEpubMetadata(file, { withCover }) : null };
+  };
+
+  let i = 0;
+  for await (const prepared of preparedInOrder(entries, PARALLEL_READS, readAhead)) {
     if (signal?.aborted) break;
     const entry = entries[i];
     onProgress?.({ done: i, total: entries.length, current: entry.path });
 
     try {
-      const file = entry.file || await entry.getFile();
-      const atPath = byRootPath.get(entry.path);
-      let book = atPath && atPath.fileSize === file.size ? atPath : byNameSize.get(nameSizeKey(file.name, file.size));
-      let meta = null;
+      if (prepared.error) throw prepared.error;
+      const { file } = prepared.value;
+      let book = findKnownBook(entry.path, file);
+      let { meta } = prepared.value;
 
       if (!book || refreshMeta) {
-        meta = await readEpubMetadata(file, { withCover });
+        meta ??= await readEpubMetadata(file, { withCover }); // a book added earlier in this scan was a match when read ahead
         if (!book) book = state.books.get(computeBookId(meta, file.size));
       }
 
-      if (book && seen.has(book.id)) {
+      // A copy of a book added earlier in this scan is not in state.books yet, so check `seen` by id too.
+      const id = book ? book.id : computeBookId(meta, file.size);
+      if (seen.has(id)) {
         stats.duplicates += 1;
       } else if (!book) {
-        const id = computeBookId(meta, file.size);
         const record = newBookRecord({ id, meta, file, root, path: entry.path, categoryId });
         if (meta.coverBlob) pendingCovers.push({ id, blob: meta.coverBlob });
         pendingBooks.push(record);
@@ -131,6 +169,7 @@ export async function scanEntries(root, entries, {
 
     if (pendingBooks.length >= BATCH_SIZE) await flush();
     if (i % 8 === 0) await yieldToUi();
+    i += 1;
   }
   await flush();
 

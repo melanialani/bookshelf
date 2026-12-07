@@ -1,6 +1,7 @@
 import { suite, test, assert } from './harness.js';
 import {
   IDLE_LIMIT_MS, daysBefore, countedGap, addReading, dailyTotals, readingStreak, bookTotals, summarize,
+  goalProgress, booksFinishedIn,
 } from '../js/reading-stats.js';
 
 suite('reading-stats');
@@ -69,4 +70,35 @@ test('summarize with no records is all zeros', 'negative', () => {
   assert.deepEqual(summarize([], TODAY), {
     todayMs: 0, weekMs: 0, totalMs: 0, totalPages: 0, streak: 0,
   });
+});
+
+test('goalProgress gives the ring fraction and whether the goal is met', 'positive', () => {
+  assert.deepEqual(goalProgress(15, 30), { fraction: 0.5, isMet: false });
+  assert.deepEqual(goalProgress(30, 30), { fraction: 1, isMet: true });
+  assert.deepEqual(goalProgress(45, 30), { fraction: 1, isMet: true }, 'the ring never overfills');
+});
+
+test('goalProgress with no goal or negative time', 'negative', () => {
+  assert.deepEqual(goalProgress(50, 0), { fraction: 0, isMet: false });
+  assert.deepEqual(goalProgress(50, undefined), { fraction: 0, isMet: false });
+  assert.deepEqual(goalProgress(-5, 30), { fraction: 0, isMet: false });
+});
+
+test('booksFinishedIn counts finished books of that year', 'positive', () => {
+  const books = [
+    { status: 'finished', finishedAt: new Date(2026, 0, 2).getTime() },
+    { status: 'finished', finishedAt: new Date(2026, 11, 31, 23).getTime() },
+    { status: 'finished', finishedAt: new Date(2025, 11, 31, 23).getTime() },
+  ];
+  assert.equal(booksFinishedIn(books, 2026), 2);
+  assert.equal(booksFinishedIn(books, 2025), 1);
+});
+
+test('booksFinishedIn skips books without a finish date or not finished', 'negative', () => {
+  const books = [
+    { status: 'finished' }, // finished before dates were recorded
+    { status: 'reading', finishedAt: new Date(2026, 3, 1).getTime() },
+  ];
+  assert.equal(booksFinishedIn(books, 2026), 0);
+  assert.equal(booksFinishedIn([], 2026), 0);
 });

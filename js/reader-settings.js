@@ -17,6 +17,8 @@ import {
 } from './assets.js';
 import { pickFilesWithInput } from './sources.js';
 import { supportsWakeLock } from './reader-device.js';
+import { TAP_ACTIONS, tapZonesOf } from './reader-tap-zones.js';
+import { PAGE_ANIMATIONS } from './reader-page-turn.js';
 import {
   supportsSpeech, loadVoices, speak, stopSpeaking, speechOptions,
 } from './tts.js';
@@ -201,6 +203,8 @@ function layoutTab(api) {
   }));
   return h('div', { class: 'settings-list' },
     fieldRow('Page mode', segmented([['paginated', 'Pages'], ['scrolled', 'Scroll']], s.flow, set('flow'))),
+    fieldRow('Page turn animation', segmented(PAGE_ANIMATIONS, s.pageAnimation, set('pageAnimation')),
+      'Page mode only. Off when your device is set to reduce motion.'),
     fieldRow('Two pages on wide screens', switchControl({ checked: s.twoPages, label: 'Two pages on wide screens', onChange: set('twoPages') })),
     h('div', { class: 'settings-subheading' }, 'Margins (space around the text)'),
     margin('marginTop', 'Top'),
@@ -218,8 +222,7 @@ function controlsTab(api) {
   const s = settings();
   const set = (key) => (value) => api.updateSettings({ [key]: value });
   return h('div', { class: 'settings-list' },
-    fieldRow('Tapping the left side', segmented([['sides', 'Previous page'], ['next', 'Next page']], s.tapMode, set('tapMode')),
-      'Tap the right side for the next page. Tap the middle to show the menu.'),
+    tapZoneSettings(api),
     fieldRow('Status bar', switchControl({ checked: s.showStatusBar, label: 'Status bar', onChange: set('showStatusBar') }), 'Chapter, clock, and progress at the bottom.'),
     fieldRow('Keep screen on', switchControl({ checked: s.keepAwake, label: 'Keep screen on', onChange: set('keepAwake') }),
       supportsWakeLock() ? 'The screen won’t turn off while a book is open.' : 'Not supported by this browser.'),
@@ -231,6 +234,35 @@ function controlsTab(api) {
     fieldRow('Scroll mode', stepper({
       value: s.autoScrollSpeed, min: 5, max: 200, step: 5, label: 'scroll speed', format: px, onChange: set('autoScrollSpeed'),
     }), 'Pixels per second.'));
+}
+
+// 3×3 grid of dropdowns laid out like the page: each sets what tapping that part of the page does.
+function tapZoneSettings(api) {
+  const actions = TAP_ACTIONS.filter(([id]) => id !== 'readAloud' || supportsSpeech);
+  const selects = tapZonesOf(settings()).map((actionId, zone) => {
+    const select = h('select', { class: 'input input-compact', 'aria-label': `Tap zone ${zone + 1}` },
+      actions.map(([id, label]) => h('option', { value: id }, label)));
+    select.value = actionId;
+    select.addEventListener('change', () => {
+      const zones = [...tapZonesOf(settings())];
+      zones[zone] = select.value;
+      api.updateSettings({ tapZones: zones });
+    });
+    return select;
+  });
+  const reset = h('button', {
+    class: 'link',
+    type: 'button',
+    onclick: async () => {
+      await api.updateSettings({ tapZones: null });
+      tapZonesOf(settings()).forEach((actionId, zone) => { selects[zone].value = actionId; });
+    },
+  }, 'Reset');
+  return [
+    h('div', { class: 'settings-subheading tap-zones-heading' }, 'Tap zones', reset),
+    h('div', { class: 'tap-zones', role: 'group', 'aria-label': 'Tap zones' }, selects),
+    h('p', { class: 'hint' }, 'What tapping each part of the page does in page mode. In scroll mode a tap shows the menu.'),
+  ];
 }
 
 // Voice, speed, and pitch for Read aloud and dictionary pronunciation.

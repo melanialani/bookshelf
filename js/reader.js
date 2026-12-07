@@ -3,7 +3,7 @@
 // search, text replacement) plug in through the `api` object.
 
 import * as db from './db.js';
-import { state } from './state.js';
+import { state, finishedAtFor } from './state.js';
 import {
   h, toast, openMenu, tabs, setChildren,
 } from './ui.js';
@@ -25,6 +25,8 @@ import { supportsSpeech } from './tts.js';
 import { startReadAloud } from './reader-tts.js';
 import { startAutoTurn } from './reader-autoturn.js';
 import { startReadingTracker, stopReadingTracker, noteReadingActivity } from './reading-stats.js';
+import { tapZonesOf, zoneAt } from './reader-tap-zones.js';
+import { playPageTurn } from './reader-page-turn.js';
 
 const LOCATION_CHARS = 1600;
 const SAVE_DELAY_MS = 800;
@@ -32,7 +34,7 @@ const STYLE_ID = 'web-reader-style';
 // Settings that only repaint (no re-pagination needed).
 const REPAINT_ONLY_KEYS = new Set([
   'themeId', 'textColor', 'backgroundColor', 'linkColor', 'usePublisherColors', 'backgroundImageId',
-  'backgroundImageMode', 'dim', 'showStatusBar', 'tapMode', 'keepAwake',
+  'backgroundImageMode', 'dim', 'showStatusBar', 'tapMode', 'tapZones', 'pageAnimation', 'keepAwake',
   'speechVoice', 'speechRate', 'speechPitch', 'autoTurnSeconds', 'autoScrollSpeed',
 ]);
 const PAGE_TURN_TIMEOUT_MS = 2500;
@@ -41,7 +43,7 @@ const PAGE_TURN_POLL_MS = 50;
 let els = null;
 let session = null; // { record, epub, rendition, flatToc, locationsReady, lastLocation, css, compiledRules, ... }
 let stopClock = null;
-// Read aloud or auto page turn: { toolbar, stop }. Only one runs at a time.
+// Read aloud or auto page turn: { name, toolbar, stop }. Only one runs at a time.
 let activeMode = null;
 
 // epub.js can land one spread early when it jumps into a section that is not loaded yet
@@ -194,6 +196,12 @@ function endMode(mode = activeMode) {
   mode.stop();
 }
 
+// Tap zone shortcut: stops the mode when it is running, otherwise starts it.
+function toggleMode(name, start) {
+  if (activeMode?.name === name) endMode();
+  else start(api);
+}
+
 // ---------- Styling ----------
 
 function injectCss(doc) {
@@ -260,21 +268,28 @@ function currentTocEntry(href) {
 
 // ---------- Navigation ----------
 
-function turn(direction) {
-  if (!session) return;
-  if (direction > 0) session.rendition.next();
-  else session.rendition.prev();
+// Uses currentLocation() (computed now) because the "relocated" event can arrive late.
+const currentStartCfi = () => session?.rendition.currentLocation()?.start?.cfi;
+
+// Turns one page (direction 1 = forward, -1 = back). Plays the page turn animation only when
+// the page really changed, so nothing moves at the first or last page. Resolves whether it moved.
+async function turn(direction) {
+  if (!session) return false;
+  const before = currentStartCfi();
+  await (direction > 0 ? session.rendition.next() : session.rendition.prev());
+  const hasMoved = Boolean(currentStartCfi()) && currentStartCfi() !== before;
+  const { flow, pageAnimation } = state.settings.reader;
+  if (hasMoved && flow === 'paginated') playPageTurn(els.stage, pageAnimation, direction);
+  return hasMoved;
 }
 
 // Turns one page forward and waits until it shows. Resolves false at the end of the book.
-// Compares currentLocation() (computed now) because the "relocated" event can arrive late.
 async function nextPage() {
-  const { rendition } = session;
-  const startOf = () => rendition.currentLocation()?.start?.cfi;
-  const before = startOf();
-  await rendition.next();
+  const before = currentStartCfi();
+  if (await turn(1)) return true;
+  // Entering a new chapter can update the location a little later.
   for (let waited = 0; waited < PAGE_TURN_TIMEOUT_MS; waited += PAGE_TURN_POLL_MS) {
-    if (startOf() && startOf() !== before) return true;
+    if (currentStartCfi() && currentStartCfi() !== before) return true;
     await new Promise((resolve) => { setTimeout(resolve, PAGE_TURN_POLL_MS); }); // eslint-disable-line no-await-in-loop
   }
   return false;
@@ -301,10 +316,22 @@ function handleTap(event) {
   if (selection && !selection.isCollapsed && selection.toString().trim()) return;
   const frameRect = event.view?.frameElement?.getBoundingClientRect();
   const clientX = (frameRect ? frameRect.left : 0) + event.clientX;
-  setTimeout(() => resolveTap(clientX), 0);
+  const clientY = (frameRect ? frameRect.top : 0) + event.clientY;
+  setTimeout(() => resolveTap(clientX, clientY), 0);
 }
 
-function resolveTap(clientX) {
+// What each tap zone action does (ids from reader-tap-zones.js).
+const TAP_HANDLERS = {
+  prev: () => turn(-1),
+  next: () => turn(1),
+  menu: () => toggleChrome(),
+  bookmark: () => readerAnnotations.toggleBookmark(api),
+  readAloud: () => toggleMode('readAloud', startReadAloud),
+  autoTurn: () => toggleMode('autoTurn', startAutoTurn),
+  none: () => {},
+};
+
+function resolveTap(clientX, clientY) {
   if (!session) return;
   if (session.swipeHandled || readerAnnotations.consumeTap()) {
     session.swipeHandled = false;
@@ -314,14 +341,14 @@ function resolveTap(clientX) {
     closePanels();
     return;
   }
-  const { flow, tapMode } = state.settings.reader;
+  // Scroll mode has no pages to turn: any tap shows or hides the menu.
+  if (state.settings.reader.flow !== 'paginated') {
+    toggleChrome();
+    return;
+  }
   const stageRect = els.stage.getBoundingClientRect();
-  const ratio = (clientX - stageRect.left) / stageRect.width;
-  const isSide = ratio < 0.28 || ratio > 0.72;
-
-  if (flow !== 'paginated' || !isSide) toggleChrome();
-  else if (tapMode === 'next') turn(1);
-  else turn(ratio < 0.5 ? -1 : 1);
+  const zone = zoneAt((clientX - stageRect.left) / stageRect.width, (clientY - stageRect.top) / stageRect.height);
+  TAP_HANDLERS[tapZonesOf(state.settings.reader)[zone]]();
 }
 
 function attachGestures(contents) {
@@ -377,11 +404,13 @@ function updateProgressUi(location) {
 function scheduleSave(location, percentage) {
   clearTimeout(session.saveTimer);
   const { record } = session;
+  const status = location.atEnd || record.status === 'finished' ? 'finished' : 'reading';
   session.pendingSave = {
     cfi: location.start.cfi,
     progress: percentage ?? record.progress ?? 0,
     lastReadAt: Date.now(),
-    status: location.atEnd ? 'finished' : (record.status === 'finished' ? 'finished' : 'reading'),
+    status,
+    finishedAt: finishedAtFor(record, status),
   };
   session.saveTimer = setTimeout(flushSave, SAVE_DELAY_MS);
 }
@@ -464,7 +493,7 @@ function showLibraryView() {
   els.stage.replaceChildren();
   document.getElementById('library-view').hidden = false;
   document.body.classList.remove('is-reading');
-  document.title = 'Web Reader';
+  document.title = 'Bookshelf';
   stopClock?.();
   setKeepAwake(false);
 }
@@ -486,7 +515,7 @@ export async function openReader(record, file, { onClose }) {
   document.getElementById('library-view').hidden = true;
   els.view.hidden = false;
   document.body.classList.add('is-reading');
-  document.title = `${record.title} · Web Reader`;
+  document.title = `${record.title} · Bookshelf`;
   history.pushState({ reader: record.id }, '');
   stopClock = startClock(els.statusClock);
   setKeepAwake(state.settings.reader.keepAwake);

@@ -116,7 +116,7 @@ export function startAutoTurn(api) {
   const stopButton = floatingIconButton('stop', 'Stop auto page turn', () => api.endMode(current?.mode));
   const toolbar = floatingBar(isPaginated() ? 'Auto turn' : 'Auto scroll', 'autoTurn', playButton, speedButton, stopButton);
 
-  const mode = { toolbar, stop: () => cleanUp(api) };
+  const mode = { name: 'autoTurn', toolbar, stop: () => cleanUp(api) };
   api.startMode(mode); // stops Read aloud or an earlier auto turn
   current = {
     mode, playButton, speedButton, isPaused: false, isTurning: false,

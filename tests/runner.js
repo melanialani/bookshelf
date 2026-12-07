@@ -20,6 +20,8 @@ const SUITES = [
   './vocabulary.test.js',
   './reading-stats.test.js',
   './colors.test.js',
+  './reader-controls.test.js',
+  './state.test.js',
 ];
 
 for (const path of SUITES) {

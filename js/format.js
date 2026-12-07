@@ -54,6 +54,18 @@ export function formatDecimal(value, maxDigits = 2) {
   return decimalFormats.get(maxDigits).format(value ?? 0);
 }
 
+// The estimate jumps around at the start, so it appears only after a few items and seconds.
+const TIME_LEFT_MIN_DONE = 3;
+const TIME_LEFT_MIN_ELAPSED_MS = 1500;
+
+/** Progress estimate: "about 20 s left", "about 3 min left", or '' while it's too early to tell. */
+export function formatTimeLeft(done, total, elapsedMs) {
+  if (!(done >= TIME_LEFT_MIN_DONE) || !(elapsedMs >= TIME_LEFT_MIN_ELAPSED_MS) || done >= total) return '';
+  const leftMs = (elapsedMs / done) * (total - done);
+  if (leftMs < 60_000) return `about ${formatNumber(Math.max(1, Math.round(leftMs / 1000)))} s left`;
+  return `about ${formatNumber(Math.round(leftMs / 60_000))} min left`;
+}
+
 /** Reading time: "45 min", "2 h 5 min", "< 1 min". */
 export function formatDuration(ms) {
   const minutes = Math.floor((ms || 0) / 60_000);
