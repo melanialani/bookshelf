@@ -50,7 +50,7 @@
 |---|---|---|
 | `books` | `id` | Metadata, `rootId` + `path`, `fileName` + `fileSize`, `categoryId`, `cfi`, `progress`, `status`, `finishedAt` (set when first finished; missing on books finished before phase 4), `missing` |
 | `covers` | `id` | Small WebP thumbnail Blob (max 160×240) |
-| `roots` | `id` | Library folder: `name`, `mode` (`handle` / `folder` / `files`), `handle` (Chromium only) |
+| `roots` | `id` | Library folder: `name`, `mode` (`handle` / `folder` / `files`), `handle` (Chromium only), `categoryFromFolders` (optional, missing = off) |
 | `categories` | `id` | `name`, `builtin` (`fav` = Favorites) |
 | `annotations` | `id` (index `bookId`) | `type` (`highlight` / `underline` / `bookmark`), `cfi`, `text`, `color`, `note`, `chapter`, `position`, timestamps |
 | `assets` | `id` | Uploaded font or background image: `kind` (`font` / `image`), `name`, `type`, `blob` |
@@ -97,6 +97,7 @@
   3. Same `id` (parsed from metadata).
 - Books of the scanned root that were not found get `missing: true`. Nothing is deleted.
 - A copy of a book already added earlier in the same scan (same `id`) counts as a duplicate.
+- Categories from subfolders (`root.categoryFromFolders`, chosen in the Add folder dialog or the folder's menu): a **new** book in a subfolder goes to the category named after the full subfolder path (`Fiction/Fantasy`), matched by name with case ignored (so a `Favorites` subfolder goes to the built-in Favorites) and created when missing. Books directly in the folder get the category picked in the dialog (none). Known books keep their category, even when their file moved to another subfolder, so categories picked by hand are never overwritten. Turning it on for an existing folder (`applyFolderCategories`) only sorts books that have no category yet. Book files are never moved.
 - Speed: opening files and reading metadata and covers runs 4 books ahead (`preparedInOrder`), but matching and saving still happen one book at a time in folder order. Results are the same as a one-by-one scan, and Stop discards read-ahead work that was not saved yet.
 - The progress dialog shows a time-left estimate (`formatTimeLeft`) once 3 books and 1.5 s have passed.
 

@@ -1,5 +1,40 @@
 # Test results
 
+## 2026-12-07 — Categories from subfolder names
+
+Environment: browser pane (Chromium, no `showDirectoryPicker`, so the session-folder path was used with a stubbed file picker and generated EPUBs) at desktop and 375×812. Test data in the pane's `web-reader` database and `sessionStorage` was removed afterwards.
+
+### Unit tests
+- **148 of 148 passed** (83 positive, 65 negative), 11 of them new. `node --check` is clean.
+
+| Date | Suite / flow | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|---|
+| 2026-12-07 | scanner | `subfolderOf` of nested and one-level paths | positive | `Fiction/Fantasy`, `Novel` | same | PASS |
+| 2026-12-07 | scanner | `subfolderOf` of a file in the folder itself, empty path | negative | empty | same | PASS |
+| 2026-12-07 | scanner | new books get the category of their full subfolder path, one category per subfolder | positive | `Fiction/Fantasy`, `Fiction`, none for a loose book | same | PASS |
+| 2026-12-07 | scanner | existing category with the same name (other case) is reused | positive | no duplicate | same | PASS |
+| 2026-12-07 | scanner | subfolder `favorites` | positive | built-in Favorites | same | PASS |
+| 2026-12-07 | scanner | folder setting makes rescans use subfolders | positive | category `History` | same | PASS |
+| 2026-12-07 | scanner | old folder record without the setting | negative | no category, no new categories | same | PASS |
+| 2026-12-07 | scanner | known book moved to another subfolder | negative | keeps Favorites, no new category | same | PASS |
+| 2026-12-07 | scanner | `applyFolderCategories` sorts only books without a category | positive | 1 sorted, Favorites and loose book unchanged | same | PASS |
+| 2026-12-07 | scanner | `applyFolderCategories` on another folder | negative | 0 sorted | same | PASS |
+| 2026-12-07 | Add folder | folder with subfolders | positive | "Category from subfolder name" offered and preselected, hint shown | same | PASS |
+| 2026-12-07 | Add folder | switch to "No category" and back | positive | hint hides and shows | same | PASS |
+| 2026-12-07 | Add folder | outside click on the dialog | negative | stays open | same | PASS |
+| 2026-12-07 | Add folder | Start scan (5 books) | positive | Fiction 1, Fiction/Fantasy 2, History 1, No category 1 | same | PASS |
+| 2026-12-07 | Add folder | Cancel (mobile) | negative | nothing added | same | PASS |
+| 2026-12-07 | Add folder | folder without subfolders | negative | option not offered, default No category | same | PASS |
+| 2026-12-07 | Import files | loose files | negative | option not offered | same | PASS |
+| 2026-12-07 | Folders | rescan with a new `Poetry/Verse.epub` | positive | 1 added to new category Poetry, 5 unchanged | same | PASS |
+| 2026-12-07 | Folders | row shows "Categories from subfolders" when on | positive | shown, hidden after turning off | same | PASS |
+| 2026-12-07 | Folders | "Stop using subfolders as categories" | positive | setting off, toast, categories kept | same | PASS |
+| 2026-12-07 | Folders | "Use subfolders as categories", Cancel | negative | nothing changes | same | PASS |
+| 2026-12-07 | Folders | "Use subfolders as categories", confirm | positive | book without category sorted, Favorites book and loose book unchanged | toast said "1 books" | PASS after fix (toast reworded) |
+| 2026-12-07 | Add folder | dialog at 375×812 | positive | fits, readable | same | PASS |
+
+Not tested: the Chromium folder-handle path (`showDirectoryPicker` is missing in the pane); it uses the same `askImportOptions` and `scanEntries` code as the tested path.
+
 ## 2026-12-07 — Open a book from Shelfmaster (`#read=` link)
 
 Environment: browser pane (Chromium) at desktop and 375×812, Shelfmaster running locally (server 4010, client 4005). Test data in the pane's `web-reader` database was removed afterwards.

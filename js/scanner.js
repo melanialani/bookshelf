@@ -80,16 +80,59 @@ function metadataPatch(meta) {
   };
 }
 
+/** Folder part of a path relative to the library folder: "Fiction/Fantasy/a.epub" → "Fiction/Fantasy", "a.epub" → "". */
+export function subfolderOf(path) {
+  const parts = path.split('/').filter(Boolean);
+  return parts.slice(0, -1).join('/');
+}
+
+/**
+ * Returns a function that gives the category id for a book path, using the subfolder path as the
+ * category name (created when needed). Books directly in the library folder get `fallbackId`.
+ * Ids are cached per subfolder so a big scan doesn't search the category list for every book.
+ */
+function folderCategoryResolver(fallbackId) {
+  const idBySubfolder = new Map();
+  return async (path) => {
+    const subfolder = subfolderOf(path);
+    if (!subfolder) return fallbackId;
+    if (!idBySubfolder.has(subfolder)) idBySubfolder.set(subfolder, await state.findOrCreateCategory(subfolder));
+    return idBySubfolder.get(subfolder);
+  };
+}
+
+/**
+ * Puts the books of a folder that have no category yet into the category named after their
+ * subfolder. Books that already have a category (Favorites included) are left alone.
+ * @returns number of books that got a category
+ */
+export async function applyFolderCategories(root) {
+  const categoryFor = folderCategoryResolver(null);
+  const updated = [];
+  for (const book of state.books.values()) {
+    if (book.rootId !== root.id || book.categoryId) continue;
+    const categoryId = await categoryFor(book.path); // eslint-disable-line no-await-in-loop
+    if (categoryId) updated.push({ ...book, categoryId });
+  }
+  await state.saveBooks(updated);
+  return updated.length;
+}
+
 /**
  * @param root          library root (folder) record
  * @param entries       [{ path, file? , getFile? }]
  * @param options.fullRescan   mark books of this root that were not found as missing
  * @param options.refreshMeta  re-read metadata and covers of known books too
  * @param options.categoryId   category for newly added books
+ * @param options.categoryFromFolders  new books in a subfolder go to the category named after it
+ *                             (books directly in the folder get `categoryId`). Defaults to the
+ *                             folder's own setting, so rescans keep doing it.
  */
 export async function scanEntries(root, entries, {
-  categoryId = null, fullRescan = true, refreshMeta = false, onProgress, signal,
+  categoryId = null, categoryFromFolders = Boolean(root.categoryFromFolders),
+  fullRescan = true, refreshMeta = false, onProgress, signal,
 } = {}) {
+  const categoryFor = categoryFromFolders ? folderCategoryResolver(categoryId) : async () => categoryId;
   const withCover = state.settings.coverMode !== 'off';
   const allBooks = [...state.books.values()];
   const byRootPath = new Map(allBooks.filter((book) => book.rootId === root.id).map((book) => [book.path, book]));
@@ -139,7 +182,9 @@ export async function scanEntries(root, entries, {
       if (seen.has(id)) {
         stats.duplicates += 1;
       } else if (!book) {
-        const record = newBookRecord({ id, meta, file, root, path: entry.path, categoryId });
+        const record = newBookRecord({
+          id, meta, file, root, path: entry.path, categoryId: await categoryFor(entry.path),
+        });
         if (meta.coverBlob) pendingCovers.push({ id, blob: meta.coverBlob });
         pendingBooks.push(record);
         byNameSize.set(nameSizeKey(file.name, file.size), record);

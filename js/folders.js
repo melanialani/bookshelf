@@ -8,7 +8,7 @@ import {
   pickFolderHandle, collectHandleEntries, pickFilesWithInput, filesToEntries,
   setSessionFiles, addSessionFile, rootAccessLabel, ensureHandlePermission,
 } from './sources.js';
-import { scanEntries } from './scanner.js';
+import { scanEntries, subfolderOf, applyFolderCategories } from './scanner.js';
 import {
   h, openModal, openProgress, confirmDialog, choiceDialog, dialog, toast, openMenu,
 } from './ui.js';
@@ -40,27 +40,49 @@ async function findRootForHandle(handle) {
   return null;
 }
 
-// Asks which category new books go into. Resolves with categoryId (or null), or undefined when cancelled.
-function askImportOptions({ title, message }) {
+// Value of the "Put new books in" choice that uses subfolder names instead of one category.
+const FROM_SUBFOLDERS = '__subfolders';
+
+/**
+ * Asks which category new books go into.
+ * @param options.withSubfolders  offer "Category from subfolder name" (only folders have subfolders)
+ *                                and preselect it, because the folder has books in subfolders.
+ * @returns { categoryId, categoryFromFolders }, or undefined when cancelled
+ */
+function askImportOptions({ title, message, withSubfolders = false }) {
   return dialog({
     title,
     cancelValue: undefined,
     build: (done) => {
-      let categoryId = null;
-      const select = categorySelect({ onChange: (value) => { categoryId = value; } });
+      let choice = withSubfolders ? FROM_SUBFOLDERS : null;
+      const subfolderHint = h('p', { class: 'hint' },
+        'Books in a subfolder go to a category with the subfolder’s path as its name, for example “Fiction/Fantasy”. Books directly in the folder get no category. Rescans keep doing this for new books.');
+      const showHint = () => { subfolderHint.hidden = choice !== FROM_SUBFOLDERS; };
+      const select = categorySelect({
+        value: choice,
+        extraOptions: withSubfolders ? [{ value: FROM_SUBFOLDERS, label: 'Category from subfolder name' }] : [],
+        onChange: (value) => { choice = value; showHint(); },
+      });
+      showHint();
+      const result = () => (choice === FROM_SUBFOLDERS
+        ? { categoryId: null, categoryFromFolders: true }
+        : { categoryId: choice, categoryFromFolders: false });
       return {
         body: h('div', { class: 'stack' },
           h('p', { class: 'dialog-message' }, message),
           h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Put new books in'), select),
+          subfolderHint,
           h('p', { class: 'hint' }, 'Books already in your library keep their category, progress, and notes.')),
         actions: [
           { label: 'Cancel', onClick: () => done(undefined) },
-          { label: 'Start scan', variant: 'primary', onClick: () => done(categoryId) },
+          { label: 'Start scan', variant: 'primary', onClick: () => done(result()) },
         ],
       };
     },
   });
 }
+
+const hasSubfolders = (entries) => entries.some((entry) => subfolderOf(entry.path));
 
 async function runScan(root, entries, options = {}) {
   const progress = openProgress({ title: `Scanning “${root.name}”` });
@@ -117,16 +139,23 @@ export async function addFolder() {
       }
       const entries = await collectWithProgress(handle);
       if (!entries) return null;
-      const categoryId = await askImportOptions({
+      const options = await askImportOptions({
         title: 'Add folder',
         message: `Found ${formatNumber(entries.length)} EPUB files in “${handle.name}” (subfolders included).`,
+        withSubfolders: hasSubfolders(entries),
       });
-      if (categoryId === undefined) return null;
+      if (!options) return null;
       const root = {
-        id: uid(), name: handle.name, mode: ROOT_MODES.handle, handle, addedAt: Date.now(), lastScanAt: null,
+        id: uid(),
+        name: handle.name,
+        mode: ROOT_MODES.handle,
+        handle,
+        categoryFromFolders: options.categoryFromFolders,
+        addedAt: Date.now(),
+        lastScanAt: null,
       };
       await state.saveRoot(root);
-      return runScan(root, entries, { categoryId, fullRescan: true });
+      return runScan(root, entries, { categoryId: options.categoryId, fullRescan: true });
     }
 
     const files = await pickFilesWithInput({ directory: true });
@@ -150,25 +179,27 @@ async function importPickedFiles(files, { title }) {
     toast('No EPUB files were selected.');
     return null;
   }
-  const categoryId = await askImportOptions({
+  const options = await askImportOptions({
     title,
     message: folderName
       ? `Found ${formatNumber(entries.length)} EPUB files in “${folderName}”.`
       : `${formatNumber(entries.length)} EPUB files selected.`,
+    withSubfolders: Boolean(folderName) && hasSubfolders(entries),
   });
-  if (categoryId === undefined) return null;
+  if (!options) return null;
 
   let root;
   if (folderName) {
-    root = [...state.roots.values()].find((item) => item.mode === ROOT_MODES.folder && item.name === folderName)
+    const known = [...state.roots.values()].find((item) => item.mode === ROOT_MODES.folder && item.name === folderName)
       || { id: uid(), name: folderName, mode: ROOT_MODES.folder, addedAt: Date.now(), lastScanAt: null };
+    root = { ...known, categoryFromFolders: options.categoryFromFolders };
   } else {
     root = state.roots.get(FILES_ROOT_ID)
       || { id: FILES_ROOT_ID, name: 'Imported files', mode: ROOT_MODES.files, addedAt: Date.now(), lastScanAt: null };
   }
   await state.saveRoot(root);
   setSessionFiles(root.id, entries, { merge: !folderName });
-  return runScan(root, entries, { categoryId, fullRescan: Boolean(folderName) });
+  return runScan(root, entries, { categoryId: options.categoryId, fullRescan: Boolean(folderName) });
 }
 
 export async function rescanRoot(root, { refreshMeta = false } = {}) {
@@ -245,6 +276,26 @@ export async function rescanAll() {
   }
 }
 
+// Turns "category from subfolder name" on for a folder that is already in the library. Only books
+// without a category are sorted, so Favorites and categories picked by hand stay as they are.
+async function useSubfolderCategories(root) {
+  const confirmed = await confirmDialog({
+    title: 'Use subfolders as categories',
+    message: `Books in “${root.name}” that have no category yet go to a category named after their subfolder, for example “Fiction/Fantasy”. New books found by later rescans do too. Books that already have a category (Favorites too) keep it. Your book files are not moved.`,
+    confirmLabel: 'Use subfolders',
+    danger: false,
+  });
+  if (!confirmed) return;
+  await state.saveRoot({ ...state.roots.get(root.id), categoryFromFolders: true });
+  const sorted = await applyFolderCategories(root);
+  toast(`Books sorted into subfolder categories: ${formatNumber(sorted)}.`);
+}
+
+async function stopSubfolderCategories(root) {
+  await state.saveRoot({ ...state.roots.get(root.id), categoryFromFolders: false });
+  toast('New books from this folder no longer get a category from their subfolder. Existing categories stay.');
+}
+
 async function removeRoot(root) {
   const bookCount = [...state.books.values()].filter((book) => book.rootId === root.id).length;
   const confirmed = await confirmDialog({
@@ -258,6 +309,13 @@ async function removeRoot(root) {
 }
 
 // ---------- Folders modal ----------
+
+function subfolderCategoryMenuItem(root) {
+  if (root.mode === ROOT_MODES.files) return null; // loose files have no subfolders
+  return root.categoryFromFolders
+    ? { label: 'Stop using subfolders as categories', icon: 'tag', onClick: () => stopSubfolderCategories(root) }
+    : { label: 'Use subfolders as categories', icon: 'tag', onClick: () => useSubfolderCategories(root) };
+}
 
 export function openFoldersModal() {
   const list = h('div', { class: 'folder-list' });
@@ -274,6 +332,7 @@ export function openFoldersModal() {
           { label: 'Rescan', icon: 'refresh', onClick: () => rescanRoot(root) },
           { label: 'Refresh metadata & covers', icon: 'book', onClick: () => rescanRoot(root, { refreshMeta: true }) },
           root.mode !== ROOT_MODES.files ? { label: 'Change location (folder moved)', icon: 'folder', onClick: () => relocateRoot(root) } : null,
+          subfolderCategoryMenuItem(root),
           { separator: true },
           { label: 'Remove from library', icon: 'trash', danger: true, onClick: () => removeRoot(root) },
         ]);
@@ -286,6 +345,7 @@ export function openFoldersModal() {
             `${formatNumber(rootBooks.length)} books`,
             missing ? h('span', { class: 'text-warning' }, ` · ${formatNumber(missing)} missing`) : null,
             ` · ${rootAccessLabel(root)}`,
+            root.categoryFromFolders ? ' · Categories from subfolders' : null,
             ` · Last scan ${formatDateTime(root.lastScanAt)}`)),
         h('button', { class: 'btn small', type: 'button', onclick: () => rescanRoot(root) }, icon('refresh', 16), 'Rescan'),
         moreButton);

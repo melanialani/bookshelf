@@ -57,10 +57,12 @@ export async function chooseCategory(title) {
 }
 
 // <select> with all categories plus "+ New category…". onChange receives the id (or null).
-export function categorySelect({ value = null, onChange }) {
+// `extraOptions` ([{ value, label }]) go on top, for choices that aren't a single category.
+export function categorySelect({ value = null, extraOptions = [], onChange }) {
   const select = h('select', { class: 'input' });
   const fill = (selected) => {
     select.replaceChildren(
+      ...extraOptions.map((option) => h('option', { value: option.value }, option.label)),
       h('option', { value: '' }, 'No category'),
       ...state.sortedCategories().map((category) => h('option', { value: category.id, selected: category.id === selected }, category.name)),
       h('option', { value: NEW_CATEGORY }, '+ New category…'),

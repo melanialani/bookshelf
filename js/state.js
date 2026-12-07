@@ -132,6 +132,16 @@ export const state = {
     this.emit('categories');
   },
 
+  /** Id of the category with this name (case ignored), creating it when there is none yet. */
+  async findOrCreateCategory(name) {
+    const wanted = name.toLowerCase();
+    const existing = this.categories.find((category) => category.name.toLowerCase() === wanted);
+    if (existing) return existing.id;
+    const category = { id: uid(), name, builtin: false, createdAt: Date.now() };
+    await this.saveCategory(category);
+    return category.id;
+  },
+
   async deleteCategory(id) {
     const affected = [...this.books.values()]
       .filter((book) => book.categoryId === id)

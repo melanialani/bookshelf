@@ -1,5 +1,7 @@
 import { suite, test, assert } from './harness.js';
-import { scanEntries, preparedInOrder } from '../js/scanner.js';
+import {
+  scanEntries, preparedInOrder, subfolderOf, applyFolderCategories,
+} from '../js/scanner.js';
 import { state } from '../js/state.js';
 import { makeEpub, notAnEpub } from './fixtures.js';
 
@@ -131,4 +133,103 @@ test('a scan with many files still finds each duplicate once', 'negative', async
   assert.equal(stats.added, 5);
   assert.equal(stats.duplicates, 1);
   assert.equal(state.books.size, 5);
+});
+
+// ---------- Categories from subfolders ----------
+
+const categoryOfTitle = (title) => {
+  const book = [...state.books.values()].find((item) => item.title === title);
+  return state.categoryName(book.categoryId);
+};
+
+test('subfolderOf returns the folder part of a relative path', 'positive', async () => {
+  assert.equal(subfolderOf('Fiction/Fantasy/a.epub'), 'Fiction/Fantasy');
+  assert.equal(subfolderOf('Novel/b.epub'), 'Novel');
+});
+
+test('subfolderOf of a file directly in the folder is empty', 'negative', async () => {
+  assert.equal(subfolderOf('a.epub'), '');
+  assert.equal(subfolderOf(''), '');
+});
+
+test('categoryFromFolders puts new books in a category named after the full subfolder path', 'positive', async () => {
+  const root = await makeRoot();
+  const entries = [
+    { path: 'Fiction/Fantasy/Dragon.epub', file: await makeEpub({ title: 'Dragon' }) },
+    { path: 'Fiction/Fantasy/Elf.epub', file: await makeEpub({ title: 'Elf' }) },
+    { path: 'Fiction/Crime.epub', file: await makeEpub({ title: 'Crime' }) },
+    { path: 'Loose.epub', file: await makeEpub({ title: 'Loose' }) },
+  ];
+  await scanEntries(root, entries, { categoryFromFolders: true });
+  assert.equal(categoryOfTitle('Dragon'), 'Fiction/Fantasy');
+  assert.equal(categoryOfTitle('Elf'), 'Fiction/Fantasy');
+  assert.equal(categoryOfTitle('Crime'), 'Fiction');
+  assert.equal(categoryOfTitle('Loose'), null, 'a book directly in the folder gets no category');
+  assert.equal(state.categories.filter((category) => category.name === 'Fiction/Fantasy').length, 1, 'one category per subfolder');
+});
+
+test('categoryFromFolders reuses an existing category with the same name, case ignored', 'positive', async () => {
+  const root = await makeRoot();
+  await state.saveCategory({ id: 'mine', name: 'novel', builtin: false, createdAt: Date.now() });
+  const before = state.categories.length;
+  await scanEntries(root, [{ path: 'Novel/A.epub', file: await makeEpub({ title: 'A' }) }], { categoryFromFolders: true });
+  assert.equal([...state.books.values()][0].categoryId, 'mine');
+  assert.equal(state.categories.length, before, 'no duplicate category');
+});
+
+test('a subfolder named Favorites goes to the built-in Favorites', 'positive', async () => {
+  const root = await makeRoot();
+  await scanEntries(root, [{ path: 'favorites/A.epub', file: await makeEpub({ title: 'A' }) }], { categoryFromFolders: true });
+  assert.equal([...state.books.values()][0].categoryId, 'fav');
+});
+
+test('the folder setting makes later rescans use subfolders too', 'positive', async () => {
+  const root = { ...(await makeRoot()), categoryFromFolders: true };
+  await state.saveRoot(root);
+  await scanEntries(root, [{ path: 'History/Rome.epub', file: await makeEpub({ title: 'Rome' }) }]);
+  assert.equal(categoryOfTitle('Rome'), 'History');
+});
+
+test('a folder without the setting (old records) does not create categories', 'negative', async () => {
+  const root = await makeRoot();
+  const before = state.categories.length;
+  await scanEntries(root, [{ path: 'History/Rome.epub', file: await makeEpub({ title: 'Rome' }) }]);
+  assert.equal(categoryOfTitle('Rome'), null);
+  assert.equal(state.categories.length, before);
+});
+
+test('a rescan with subfolder categories keeps the category of known books, even after a move', 'negative', async () => {
+  const root = await makeRoot();
+  const file = await makeEpub({ title: 'Kept' });
+  await scanEntries(root, [{ path: 'Old/Kept.epub', file }], { categoryId: 'fav' });
+  await scanEntries(root, [{ path: 'New/Kept.epub', file }], { categoryFromFolders: true });
+  const [book] = state.books.values();
+  assert.equal(book.path, 'New/Kept.epub');
+  assert.equal(book.categoryId, 'fav');
+  assert.ok(!state.categories.some((category) => category.name === 'New'), 'no category made for a known book');
+});
+
+test('applyFolderCategories sorts only books without a category', 'positive', async () => {
+  const root = await makeRoot();
+  await scanEntries(root, [
+    { path: 'Poetry/Verse.epub', file: await makeEpub({ title: 'Verse' }) },
+    { path: 'Poetry/Loved.epub', file: await makeEpub({ title: 'Loved' }) },
+    { path: 'Top.epub', file: await makeEpub({ title: 'Top' }) },
+  ]);
+  const loved = [...state.books.values()].find((book) => book.title === 'Loved');
+  await state.updateBook(loved.id, { categoryId: 'fav' });
+  const sorted = await applyFolderCategories(root);
+  assert.equal(sorted, 1);
+  assert.equal(categoryOfTitle('Verse'), 'Poetry');
+  assert.equal(categoryOfTitle('Loved'), 'Favorites', 'a book with a category keeps it');
+  assert.equal(categoryOfTitle('Top'), null, 'a book directly in the folder stays without category');
+});
+
+test('applyFolderCategories leaves books of other folders alone', 'negative', async () => {
+  const mine = await makeRoot('mine');
+  const other = await makeRoot('other');
+  await scanEntries(other, [{ path: 'Poetry/Other.epub', file: await makeEpub({ title: 'Other' }) }]);
+  const sorted = await applyFolderCategories(mine);
+  assert.equal(sorted, 0);
+  assert.equal(categoryOfTitle('Other'), null);
 });
