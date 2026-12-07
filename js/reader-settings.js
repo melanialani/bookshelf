@@ -5,7 +5,7 @@ import {
   h, stepper, segmented, switchControl, colorInput, fieldRow, tabs, toast, confirmDialog, promptDialog,
 } from './ui.js';
 import { icon } from './icons.js';
-import { formatPercent, formatDecimal, formatNumber } from './format.js';
+import { formatPercent, formatPercentValue, formatDecimal, formatNumber } from './format.js';
 import {
   FONT_FAMILIES, CUSTOM_FONT_PREFIX, customFontAssetId,
 } from './reader-style.js';
@@ -86,7 +86,7 @@ function textTab(api) {
   return h('div', { class: 'settings-list' },
     fieldRow('Font', fontPicker(api)),
     fieldRow('Size', stepper({
-      value: s.fontSize, min: 60, max: 240, step: 10, label: 'font size', format: (v) => formatPercent(v / 100), onChange: set('fontSize'),
+      value: s.fontSize, min: 60, max: 240, step: 0.5, label: 'font size', format: formatPercentValue, onChange: set('fontSize'),
     })),
     fieldRow('Bold text', switchControl({ checked: s.bold, label: 'Bold text', onChange: set('bold') })),
     fieldRow('Line spacing', stepper({
@@ -213,7 +213,7 @@ function layoutTab(api) {
     margin('marginRight', 'Right'),
     fieldRow('Gap between pages', stepper({
       value: s.pageGap, min: 0, max: 160, step: 8, label: 'page gap', format: px, onChange: set('pageGap'),
-    }), 'Inner padding between the two pages, or around the text column.'));
+    }), 'Space between the two pages on wide screens.'));
 }
 
 // ---------- Controls ----------

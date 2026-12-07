@@ -55,11 +55,12 @@ export const DEFAULT_READER_SETTINGS = {
   // Layout
   flow: 'paginated', // 'paginated' | 'scrolled'
   twoPages: true, // two pages side by side on wide screens
-  marginTop: 18,
-  marginBottom: 30,
-  marginLeft: 16,
-  marginRight: 16,
-  pageGap: 40, // px between the two pages / columns
+  // Margins are the real distance from the screen edge to the text (see readerSurface).
+  marginTop: 40,
+  marginBottom: 48,
+  marginLeft: 36,
+  marginRight: 36,
+  pageGap: 40, // px between the two pages on wide screens
   // Controls
   tapMode: 'sides', // 'sides' (left = back, right = next) | 'next' (both sides = next); seeds the tap zones
   tapZones: null, // 9 action ids (see reader-tap-zones.js); null = derived from tapMode
@@ -136,10 +137,22 @@ export function buildBookCss(settings, { fontUrl = null } = {}) {
     css.push('body * { color: inherit !important; background-color: transparent !important; border-color: currentColor; }');
     css.push(`a, a * { color: ${s.linkColor} !important; }`);
   }
+  css.push(withoutEpubPadding(s.flow));
   css.push('img, svg, video { max-width: 100% !important; }');
   // Sentence being read aloud (js/reader-tts.js). Dark text on yellow stays readable on every theme.
   css.push(`::highlight(wr-tts) { background-color: ${HIGHLIGHT_COLORS[0].value}; color: #1f1f1f; }`);
   return css.join('\n');
+}
+
+// epub.js pads the page body on its own, on top of the user's margins: 20px top and bottom
+// in page mode, and 1/12 of the width on each side in scroll mode. Those are plain inline
+// styles, so an !important rule wins and the margin settings become the real margins.
+// (The left/right padding in page mode is half the page gap, set as !important inline;
+// epub.js needs it to line up the columns, so readerSurface shifts the stage instead.)
+function withoutEpubPadding(flow) {
+  return flow === 'scrolled'
+    ? 'body { padding-left: 0 !important; padding-right: 0 !important; }'
+    : 'body { padding-top: 0 !important; padding-bottom: 0 !important; }';
 }
 
 // Inline style values for the reader container (around the book pages).
@@ -156,6 +169,9 @@ export function readerSurface(settings, { backgroundImageUrl = null } = {}) {
     '--reader-margin-bottom': `${s.marginBottom}px`,
     '--reader-margin-left': `${s.marginLeft}px`,
     '--reader-margin-right': `${s.marginRight}px`,
+    // Page mode keeps half the page gap as padding at the outer edges too; the stage
+    // reaches past the margins by that much, so the text starts exactly at the margin.
+    '--reader-edge-gap': `${s.flow === 'paginated' ? s.pageGap / 2 : 0}px`,
     '--reader-dim': String(s.dim),
   };
 }

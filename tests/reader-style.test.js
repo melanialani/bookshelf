@@ -73,3 +73,25 @@ test('isDarkColor treats invalid input as light', 'negative', () => {
   assert.ok(!isDarkColor(''));
   assert.ok(!isDarkColor(null));
 });
+
+test('half-percent font sizes reach the book', 'positive', () => {
+  assert.ok(buildBookCss({ fontSize: 100.5 }).includes('font-size: 100.5% !important'));
+});
+
+test('page mode removes epub.js top/bottom padding, scroll mode its side padding', 'positive', () => {
+  const paged = buildBookCss({ flow: 'paginated' });
+  assert.ok(paged.includes('padding-top: 0 !important; padding-bottom: 0 !important'));
+  assert.ok(!paged.includes('padding-left: 0'));
+  const scrolled = buildBookCss({ flow: 'scrolled' });
+  assert.ok(scrolled.includes('padding-left: 0 !important; padding-right: 0 !important'));
+  assert.ok(!scrolled.includes('padding-top: 0'));
+});
+
+test('page mode stage reaches past the margins by half the page gap', 'positive', () => {
+  assert.equal(readerSurface({ flow: 'paginated', pageGap: 40 })['--reader-edge-gap'], '20px');
+  assert.equal(readerSurface({ flow: 'paginated', pageGap: 0 })['--reader-edge-gap'], '0px');
+});
+
+test('scroll mode has no edge gap, whatever the page gap', 'negative', () => {
+  assert.equal(readerSurface({ flow: 'scrolled', pageGap: 80 })['--reader-edge-gap'], '0px');
+});

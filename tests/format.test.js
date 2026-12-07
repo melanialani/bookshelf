@@ -1,6 +1,6 @@
 import { suite, test, assert } from './harness.js';
 import {
-  formatNumber, formatPercent, formatBytes, formatDecimal, formatDate, daysSince, dayKey, formatDuration, formatTimeLeft,
+  formatNumber, formatPercent, formatPercentValue, formatBytes, formatDecimal, formatDate, daysSince, dayKey, formatDuration, formatTimeLeft,
 } from '../js/format.js';
 
 suite('format');
@@ -71,4 +71,16 @@ test('formatTimeLeft says nothing too early or when done', 'negative', () => {
   assert.equal(formatTimeLeft(20, 150, 800), '', 'too little time');
   assert.equal(formatTimeLeft(150, 150, 9000), '', 'finished');
   assert.equal(formatTimeLeft(undefined, 150, 9000), '');
+});
+
+test('percent values show a decimal only when needed', 'positive', () => {
+  assert.equal(formatPercentValue(100), '100%');
+  assert.equal(formatPercentValue(100.5), '100,5%');
+  assert.equal(formatPercentValue(99.5), '99,5%');
+});
+
+test('percent values never show floating-point noise or extra digits', 'negative', () => {
+  assert.equal(formatPercentValue(60), '60%');
+  assert.equal(formatPercentValue(240), '240%');
+  assert.equal(formatPercentValue(100.5000001), '100,5%');
 });

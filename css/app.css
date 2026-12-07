@@ -492,7 +492,7 @@ h1, h2, h3, p { margin: 0; }
 .reader-view {
   position: fixed; inset: 0; z-index: 20;
   --reader-bg: #fff; --reader-text: #1f1f1f; --reader-bg-image: none; --reader-bg-size: cover; --reader-bg-repeat: no-repeat;
-  --reader-margin-top: 18px; --reader-margin-bottom: 30px; --reader-margin-left: 16px; --reader-margin-right: 16px; --reader-dim: 0;
+  --reader-margin-top: 40px; --reader-margin-bottom: 48px; --reader-margin-left: 36px; --reader-margin-right: 36px; --reader-edge-gap: 20px; --reader-dim: 0;
 }
 .reader {
   position: absolute; inset: 0; overflow: hidden; color: var(--reader-text);
@@ -505,8 +505,9 @@ h1, h2, h3, p { margin: 0; }
   position: absolute;
   top: calc(var(--reader-margin-top) + env(safe-area-inset-top));
   bottom: calc(var(--reader-margin-bottom) + env(safe-area-inset-bottom));
-  left: calc(var(--reader-margin-left) + env(safe-area-inset-left));
-  right: calc(var(--reader-margin-right) + env(safe-area-inset-right));
+  /* Minus the edge gap: page mode pads each page by half the gap; .reader clips the overflow. */
+  left: calc(var(--reader-margin-left) - var(--reader-edge-gap) + env(safe-area-inset-left));
+  right: calc(var(--reader-margin-right) - var(--reader-edge-gap) + env(safe-area-inset-right));
 }
 .reader-dim { position: absolute; inset: 0; z-index: 4; background: #000; opacity: var(--reader-dim); pointer-events: none; }
 .reader-status {

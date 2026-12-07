@@ -464,3 +464,38 @@ Environment: Claude desktop browser pane (Chromium), desktop 1024×768 and mobil
 - Real folder access (`showDirectoryPicker`): not available in the browser pane. Covered by scanner unit tests with generated files.
 - Wake Lock, full screen, and custom font upload on a real phone: the pane can't confirm these visually. Font validation is unit-tested.
 - Export notes / backup download: file saving was not triggered in the pane. The Markdown and backup logic is unit-tested.
+
+## 2026-12-07 — Renamed to "Quire"
+
+| Date | Area | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|---|
+| 2026-12-07 | UI | Open the app (desktop) | positive | Tab title and sidebar header "Quire" | "Quire" / "Quire" | PASS |
+| 2026-12-07 | PWA | manifest.webmanifest | positive | name and short_name "Quire" | same | PASS |
+| 2026-12-07 | backup | Restore a file from another app | negative | "This is not a Quire backup file." | same (unit test) | PASS |
+| 2026-12-07 | backup | Internal app id still `web-reader` | positive | old backups still restore | accepts current and older formats | PASS |
+| 2026-12-07 | unit | tests/index.html in the browser | positive | all pass | 152 of 152 (85 positive, 67 negative) | PASS |
+
+## 2026-12-07 — Font size in 0.5% steps, margins are the real distance to the text
+
+Cause found: epub.js pads the page body on its own, on top of the margin settings: 20px top/bottom plus half the page gap left/right in page mode, and 1/12 of the width per side in scroll mode. With every margin at 0 the text still started 20px (page mode) or 84px (scroll mode, desktop) from the edge.
+
+Other text settings checked in a real book page (computed style in the iframe): size, bold, font, line spacing, paragraph spacing, indent, letter and word spacing, alignment, hyphenation, text color, dim. All apply.
+
+| Date | Area | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|---|
+| 2026-12-07 | unit | tests/index.html | positive | all pass | 158 of 158 (89 positive, 69 negative) | PASS |
+| 2026-12-07 | Size stepper | + from 100% twice | positive | 100,5% then 101%, setting 100.5 / 101 | same; book body 15,92px at 99,5% | PASS |
+| 2026-12-07 | Size stepper | − at 60,5% twice / + at 239,5% twice | negative | stops at 60% / 240%, button disabled | same | PASS |
+| 2026-12-07 | Size stepper | saved value 110 from the old 10% steps | negative | shows 110% | same | PASS |
+| 2026-12-07 | Margins, desktop 1024px, two pages | defaults 36/36/40 | positive | text at 36 left, 36 right, 40 top | 36 / 36 / 40 | PASS |
+| 2026-12-07 | Margins, desktop | all 0 (gap 40, then gap 80) | positive | text flush with the edges | 0 / 0 / 0 both | PASS |
+| 2026-12-07 | Margins, desktop | left 24, right 12, top 24 | positive | 24 / 12 / 24 | same | PASS |
+| 2026-12-07 | Margins, desktop, scroll mode | left/right 0, then 24 | positive | text at the margin | left 0 / 24; right side has the 15px scrollbar inside the margin (desktop only) | PASS |
+| 2026-12-07 | Margins, mobile 375px, page mode | 0 and 8 | positive | text at 0 / 8 | same; page 2 top and bottom 0 | PASS |
+| 2026-12-07 | Margins, mobile, page mode | first page of a chapter, top 0 | negative | the book's own heading margin stays (publisher styling) | h1 at 21px (its 0,67em margin) | PASS |
+| 2026-12-07 | Margins, mobile, scroll mode | 0 and 16 | positive | 0 / 16 | same | PASS |
+| 2026-12-07 | Page mode | no padding at the bottom | negative | last line not cut off | no line past the stage | PASS |
+| 2026-12-07 | Layout tab | Gap hint | positive | "Space between the two pages on wide screens." | same | PASS |
+
+Not tested: a real Android phone and Firefox (browser pane only). Vertical-writing books (epub.js pads those the other way round; the top/bottom override then has no effect, left/right 20px stays).
+Existing readers who saved their own margins now get exactly those numbers, so their text sits 20px closer to the edge than before (page mode).

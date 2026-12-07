@@ -19,3 +19,4 @@ paths:
 - **Page turns** go through `turn(direction)`: it awaits epub.js, checks `currentLocation()` moved, and only then plays the animation. Don't call `rendition.next()/prev()` directly from new code.
 - **Tap zones** apply in page mode only (scroll mode: a tap toggles the menu). Actions live in `TAP_HANDLERS` in `reader.js`; ids in `reader-tap-zones.js`.
 - **Floating toolbar:** Read aloud and Auto page turn share one slot (`api.startMode` / `api.endMode`). Starting one ends the other; closing the book or a layout change ends both.
+- **epub.js page padding:** epub.js pads the page body itself (page mode: 20px top/bottom and half the page gap left/right; scroll mode: 1/12 of the width per side). `buildBookCss` removes what it can and `--reader-edge-gap` shifts the stage by the rest, so margin settings are the real distance to the text. Keep both when touching margins or the gap.

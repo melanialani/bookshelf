@@ -17,6 +17,9 @@ export function formatPercent(fraction, digits = 0) {
   return percentFormats.get(digits).format(fraction ?? 0);
 }
 
+// A percent value such as a font size: "100%" when whole, "100,5%" in between.
+export const formatPercentValue = (percent) => formatPercent(percent / 100, Number.isInteger(percent) ? 0 : 1);
+
 
 export function formatBytes(bytes) {
   if (!bytes) return '0 B';
