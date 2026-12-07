@@ -1,6 +1,6 @@
 {
-  "name": "Bookshelf",
-  "short_name": "Bookshelf",
+  "name": "Quire",
+  "short_name": "Quire",
   "description": "Offline EPUB reader. Your books stay on your device.",
   "start_url": "./",
   "scope": "./",

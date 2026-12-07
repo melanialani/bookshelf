@@ -22,7 +22,7 @@ const DATA_STORES = ['books', 'categories', 'roots', 'annotations', 'assets', 'v
 // ---------- Pure logic (unit-tested) ----------
 
 export function validateBackup(payload) {
-  if (payload?.app !== APP_ID || !Array.isArray(payload.books)) throw new Error('This is not a Bookshelf backup file.');
+  if (payload?.app !== APP_ID || !Array.isArray(payload.books)) throw new Error('This is not a Quire backup file.');
   if (!(payload.format >= 1)) throw new Error('This backup file is damaged (unknown format).');
   if (payload.format > BACKUP_FORMAT) throw new Error('This backup was made by a newer version of the app. Update the app first.');
 }
@@ -121,7 +121,7 @@ async function saveJson(blob, fileName) {
   try {
     const handle = await window.showSaveFilePicker({
       suggestedName: fileName,
-      types: [{ description: 'Bookshelf backup', accept: { 'application/json': ['.json'] } }],
+      types: [{ description: 'Quire backup', accept: { 'application/json': ['.json'] } }],
     });
     const writable = await handle.createWritable();
     await writable.write(blob);
@@ -137,7 +137,7 @@ async function saveJson(blob, fileName) {
 export async function exportBackup() {
   const payload = await buildBackup();
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-  const saved = await saveJson(blob, `bookshelf-backup-${dayKey(Date.now())}.json`);
+  const saved = await saveJson(blob, `quire-backup-${dayKey(Date.now())}.json`);
   if (!saved) return false;
   await markBackupDone();
   state.emit('backup');

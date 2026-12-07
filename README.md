@@ -1,4 +1,4 @@
-# Bookshelf
+# Quire
 
 An offline EPUB reader that runs in the browser. Your books stay on your device: the app reads them from your folder and remembers where they are. Nothing is uploaded.
 

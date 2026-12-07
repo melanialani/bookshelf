@@ -16,9 +16,9 @@ test('accepts current and older backup formats', 'positive', () => {
 });
 
 test('rejects files from another app or without books', 'negative', () => {
-  assert.throws(() => validateBackup({ app: 'other', format: 2, books: [] }), /not a Bookshelf backup/);
-  assert.throws(() => validateBackup({ app: 'web-reader', format: 2 }), /not a Bookshelf backup/);
-  assert.throws(() => validateBackup(null), /not a Bookshelf backup/);
+  assert.throws(() => validateBackup({ app: 'other', format: 2, books: [] }), /not a Quire backup/);
+  assert.throws(() => validateBackup({ app: 'web-reader', format: 2 }), /not a Quire backup/);
+  assert.throws(() => validateBackup(null), /not a Quire backup/);
 });
 
 test('rejects unknown and newer formats', 'negative', () => {

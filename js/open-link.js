@@ -1,6 +1,6 @@
 // Opening a book from a link sent by Shelfmaster (the local EPUB library manager):
 // - `#shelfmaster=<book id>`: a lasting link that can be bookmarked or reopened. Each time it
-//   opens, Bookshelf asks Shelfmaster (with the browser's Shelfmaster login) for a fresh
+//   opens, Quire asks Shelfmaster (with the browser's Shelfmaster login) for a fresh
 //   single-use download link.
 // - `#read=<file URL>`: the older one-time link, already holding the single-use download link.
 // The file is downloaded into memory only, never stored.
