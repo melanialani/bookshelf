@@ -424,13 +424,13 @@ async function flushSave() {
   if (updated && session) session.record = updated;
 }
 
-async function loadLocations(epub, bookId) {
+async function loadLocations(epub, bookId, { isCached = true } = {}) {
   await epub.ready;
-  const cached = await db.get('locations', bookId);
+  const cached = isCached ? await db.get('locations', bookId) : null;
   if (cached?.data) epub.locations.load(cached.data);
   else {
     await epub.locations.generate(LOCATION_CHARS);
-    await db.put('locations', { id: bookId, data: epub.locations.save() });
+    if (isCached) await db.put('locations', { id: bookId, data: epub.locations.save() });
   }
   if (session?.epub !== epub) return;
   session.locationsReady = true;
@@ -498,7 +498,9 @@ function showLibraryView() {
   setKeepAwake(false);
 }
 
-export async function openReader(record, file, { onClose }) {
+// `isGuest`: a book opened from a link that is not in the library (open-link.js). Nothing about
+// it is saved: no reading time, no location cache, no annotations (progress saves find no record).
+export async function openReader(record, file, { onClose, isGuest = false }) {
   if (!els) buildDom();
   if (session) await closeReader({ fromHistory: true });
 
@@ -523,14 +525,14 @@ export async function openReader(record, file, { onClose }) {
   try {
     const epub = window.ePub(await file.arrayBuffer());
     session = {
-      record, epub, flatToc: [], locationsReady: false, lastLocation: null, onClose,
+      record, epub, flatToc: [], locationsReady: false, lastLocation: null, onClose, isGuest,
     };
     epub.loaded.navigation.then((navigation) => {
       if (session?.epub === epub) renderToc(navigation.toc || []);
     }).catch(() => {});
     await createRendition(record.cfi);
-    startReadingTracker(record.id);
-    loadLocations(epub, record.id).catch((error) => console.warn('Location calculation failed', error));
+    if (!isGuest) startReadingTracker(record.id);
+    loadLocations(epub, record.id, { isCached: !isGuest }).catch((error) => console.warn('Location calculation failed', error));
     session.record = await state.updateBook(record.id, {
       lastReadAt: Date.now(),
       status: record.status === 'finished' ? 'finished' : 'reading',

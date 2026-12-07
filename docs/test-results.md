@@ -1,5 +1,33 @@
 # Test results
 
+## 2026-12-07 — Open a book from Shelfmaster (`#read=` link)
+
+Environment: browser pane (Chromium) at desktop and 375×812, Shelfmaster running locally (server 4010, client 4005). Test data in the pane's `web-reader` database was removed afterwards.
+
+### Unit tests
+- **138 of 138 passed** (77 positive, 61 negative). `node --check` is clean.
+
+| Date | Suite / flow | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|---|
+| 2026-12-07 | open-link | reads the file URL from `#read=` | positive | URL | same | PASS |
+| 2026-12-07 | open-link | missing, empty, non-http (`javascript:`), malformed link | negative | null | same | PASS |
+| 2026-12-07 | open-link | file name from Content-Disposition (UTF-8 and plain) | positive | name | same | PASS |
+| 2026-12-07 | open-link | no / unusable Content-Disposition | negative | null | same | PASS |
+| 2026-12-07 | open-link | library book by id, then by unique file name | positive | matching book | same | PASS |
+| 2026-12-07 | open-link | unknown, ambiguous (2 same names), no name, empty library | negative | null | same | PASS |
+| 2026-12-07 | Shelfmaster API | `POST /books/:id/read-link`, then `GET /reader-file/:token` | positive | 200, EPUB, CORS + exposed Content-Disposition | same | PASS |
+| 2026-12-07 | Shelfmaster API | token used twice / unknown token / unknown book | negative | 404 with message | same | PASS |
+| 2026-12-07 | Shelfmaster UI | Read button in the book detail | positive | opens `localhost:4008/#read=<file URL>` | same | PASS |
+| 2026-12-07 | Shelfmaster UI | pop-up blocked | negative | error toast, no request | same | PASS |
+| 2026-12-07 | Reader | book not in library (guest) | positive | opens, toast, no books / locations / annotations / reading time saved | same | PASS |
+| 2026-12-07 | Reader | bookmark on a guest book | negative | toast, nothing saved | same | PASS |
+| 2026-12-07 | Reader | book in library (file name match), link sent to an open tab (`hashchange`) | positive | opens as that book, progress saved, link cleared | same | PASS |
+| 2026-12-07 | Reader | expired link | negative | "link has expired" toast | same | PASS |
+| 2026-12-07 | Reader | Shelfmaster not reachable | negative | "not running or not reachable" toast | "Failed to fetch" | PASS after fix |
+| 2026-12-07 | Reader | open from link at 375×812 | positive | reader opens | same | PASS |
+
+Not tested: the real pop-up opening a new tab (the browser pane blocks pop-ups started by automation; `window.open` was stubbed to check the URL), and the matched-by-id path end to end (covered by the unit test).
+
 ## 2026-12-07 — Faster import, time-left estimate, "Bookshelf" name
 
 Environment: browser pane (Chromium) at desktop and 375×812; Firefox 161 headless for unit tests. All test data was in `web-reader-test`, or in the pane's `web-reader` database, which was deleted afterwards.

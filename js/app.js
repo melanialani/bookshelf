@@ -7,6 +7,7 @@ import { getBookFile } from './sources.js';
 import { resolveAccessError } from './folders.js';
 import { toast } from './ui.js';
 import { hydrateIcons } from './icons.js';
+import { openLinkedBook } from './open-link.js';
 
 const MAX_ACCESS_ATTEMPTS = 3;
 let opening = false;
@@ -82,6 +83,10 @@ async function start() {
   if (history.state?.reader) history.replaceState(null, '');
 
   registerServiceWorker();
+
+  // Shelfmaster opens books with `#read=<file URL>`, also in an already open tab.
+  openLinkedBook({ onClose: renderLibrary });
+  window.addEventListener('hashchange', () => openLinkedBook({ onClose: renderLibrary }));
 }
 
 start();

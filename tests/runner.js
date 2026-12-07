@@ -22,6 +22,7 @@ const SUITES = [
   './colors.test.js',
   './reader-controls.test.js',
   './state.test.js',
+  './open-link.test.js',
 ];
 
 for (const path of SUITES) {

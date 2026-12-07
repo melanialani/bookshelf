@@ -12,6 +12,7 @@
 | `scanner.js` | Import and rescan. Matches files to known books and marks missing ones. |
 | `folders.js` | Folders modal, add / import / rescan / relocate / remove, and the "can't open book" recovery dialog |
 | `library.js` | Library UI: shelves, categories, filters, search, sort, grid/list, selection, details |
+| `open-link.js` | Opens a book from `#read=<file URL>` (sent by Shelfmaster): downloads it into memory, matches it to a library book, or opens it as a guest |
 | `reader.js` | epub.js reader shell: rendition, top/bottom bars, panels, TOC, tap/swipe/keys, progress saving. Exposes `api` to the reader feature modules. |
 | `reader-style.js` | **Pure.** Reader defaults, built-in themes, fonts, highlight colors, the CSS injected into book pages, and the reader surface CSS variables |
 | `reader-settings.js` | Display panel (Text / Colors / Layout / Controls tabs) |
@@ -78,6 +79,11 @@
 - Tap zones apply in page mode only; `reader.tapZones` is `null` until edited, and then the grid comes from the older `tapMode`, so existing setups behave the same.
 - Page turns go through `turn()` in `reader.js`, which compares `currentLocation()` before and after and animates only a real move (no animation at the first or last page, none for jumps from the contents or slider).
 - Reading time counts the gaps between reader activity (page turns, taps, keys), each capped at 5 minutes; time with the app in the background doesn't count.
+
+## Opening books from Shelfmaster
+- Shelfmaster (local EPUB manager, client 4005 / server 4010) has a **Read** button that opens `http://localhost:4008/#read=<file URL>`. The file URL carries a single-use token that expires after 2 minutes, so the link is removed from the address bar right away.
+- The file is fetched into memory only, never stored. It opens as the library book with the same id, else the only book with the same file name (Shelfmaster edits metadata in place, which changes the id until a rescan).
+- No match: a guest session (`openReader(..., { isGuest: true })`). Progress saves find no record, and reading time, the location cache, highlights and bookmarks are skipped.
 
 ## Tests
 - `tests/index.html` runs every `tests/*.test.js` suite against a separate database (`web-reader-test`), resetting it before each test.

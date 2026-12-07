@@ -181,8 +181,17 @@ function showSelectionToolbar(api, cfiRange, contents) {
   ], selectionAnchor(api, cfiRange, contents));
 }
 
+/** Guest books (opened from a link, not in the library) can't keep marks; says so when true. */
+function isGuestBook(api) {
+  if (!api.session?.isGuest) return false;
+  clearSelection();
+  toast('Add this book to your library to keep highlights and bookmarks.');
+  return true;
+}
+
 async function createMark(api, type, color, note = '') {
   if (!pendingSelection) return null;
+  if (isGuestBook(api)) return null;
   const { cfiRange, text } = pendingSelection;
   const location = api.session.lastLocation;
   clearSelection();
@@ -313,6 +322,7 @@ export function updateBookmarkButton(api, button = bookmarkButton) {
 export async function toggleBookmark(api) {
   const location = api.session?.lastLocation;
   if (!location) return;
+  if (isGuestBook(api)) return;
   const existing = currentBookmark(api);
   if (existing) {
     await deleteAnnotation(existing.id);
