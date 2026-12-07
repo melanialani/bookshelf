@@ -1,5 +1,33 @@
 # Test results
 
+## 2026-12-07 — Lasting Shelfmaster links (`#shelfmaster=<id>`)
+
+Environment: browser pane (Chromium) at `http://localhost:4008`, with Shelfmaster's server (4010) and web app (4005) running and Shelfmaster's login gate switched off. Server CORS checked with `curl`.
+
+### Unit tests
+- **150 of 150 passed** (84 positive, 66 negative), 2 of them new. `node --check` is clean. Shelfmaster client and server: `tsc --noEmit` clean.
+
+| Date | Suite / flow | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|---|
+| 2026-12-07 | open-link | `#shelfmaster=42`, `shelfmaster=7` | positive | 42, 7 | same | PASS |
+| 2026-12-07 | open-link | empty, `0`, `-3`, `12abc`, `1.5`, a `#read=` hash | negative | null | same | PASS |
+| 2026-12-07 | server CORS | preflight from `http://localhost:4008` on `read-link` | positive | origin echoed, credentials allowed | same | PASS |
+| 2026-12-07 | server CORS | preflight from another origin on `read-link` | negative | only `http://localhost:4008` allowed (browser refuses) | same | PASS |
+| 2026-12-07 | server CORS | other routes | negative | unchanged open policy (`*`, no credentials) | same | PASS |
+| 2026-12-07 | server CORS | through the web app proxy (4005) | negative | Vite answers preflights without credentials | same; Bookshelf calls 4010 directly | PASS after fix |
+| 2026-12-07 | link flow | read-link + download of book 3362 from `localhost:4008` | positive | 200, 3.2 MB, file name exposed | same | PASS |
+| 2026-12-07 | link flow | reuse of the same token | negative | 404 | same | PASS |
+| 2026-12-07 | link flow | not logged in (401, stubbed) | negative | toast with **Open Shelfmaster** button, link kept | same | PASS |
+| 2026-12-07 | link flow | book not in Shelfmaster (id 1) | negative | "This book is no longer in Shelfmaster." | same | PASS |
+| 2026-12-07 | link flow | Shelfmaster unreachable (stubbed) | negative | "Shelfmaster is not running or not reachable." | same | PASS |
+| 2026-12-07 | link flow | server error 500 (stubbed) | negative | "Shelfmaster answered 500." | same | PASS |
+| 2026-12-07 | link flow | `#shelfmaster=abc` | negative | ignored, no toast | same | PASS |
+
+### Not tested
+- Opening the reader itself from the link: in the pane, `indexedDB.open('web-reader')` never finishes (other databases open fine), so the app does not start. Deleting the pane's database was not allowed. The reader path is the same `openFromLink` used by the older `#read=` link, so only the download step is new.
+- Hash kept while reading and removed on close, and reuse of the per-book tab from Shelfmaster's **Read** button: need the reader open (see above).
+- Mobile preset: the change has no new layout, only toasts.
+
 ## 2026-12-07 — Categories from subfolder names
 
 Environment: browser pane (Chromium, no `showDirectoryPicker`, so the session-folder path was used with a stubbed file picker and generated EPUBs) at desktop and 375×812. Test data in the pane's `web-reader` database and `sessionStorage` was removed afterwards.

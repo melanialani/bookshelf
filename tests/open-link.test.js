@@ -1,5 +1,7 @@
 import { suite, test, assert } from './harness.js';
-import { readLinkFromHash, fileNameFromDisposition, findLibraryBook } from '../js/open-link.js';
+import {
+  readLinkFromHash, shelfmasterBookIdFromHash, fileNameFromDisposition, findLibraryBook,
+} from '../js/open-link.js';
 
 suite('open-link');
 
@@ -15,6 +17,21 @@ test('ignores a missing, empty or non-http link', 'negative', () => {
   assert.equal(readLinkFromHash('#other=1'), null);
   assert.equal(readLinkFromHash(`#read=${encodeURIComponent('javascript:alert(1)')}`), null);
   assert.equal(readLinkFromHash('#read=not%20a%20url'), null);
+});
+
+test('reads the Shelfmaster book id from a #shelfmaster= hash', 'positive', () => {
+  assert.equal(shelfmasterBookIdFromHash('#shelfmaster=42'), 42);
+  assert.equal(shelfmasterBookIdFromHash('shelfmaster=7'), 7);
+});
+
+test('ignores a missing, empty or non-numeric Shelfmaster book id', 'negative', () => {
+  assert.equal(shelfmasterBookIdFromHash(''), null);
+  assert.equal(shelfmasterBookIdFromHash('#shelfmaster='), null);
+  assert.equal(shelfmasterBookIdFromHash('#shelfmaster=0'), null);
+  assert.equal(shelfmasterBookIdFromHash('#shelfmaster=-3'), null);
+  assert.equal(shelfmasterBookIdFromHash('#shelfmaster=12abc'), null);
+  assert.equal(shelfmasterBookIdFromHash('#shelfmaster=1.5'), null);
+  assert.equal(shelfmasterBookIdFromHash(`#read=${encodeURIComponent(FILE_URL)}`), null);
 });
 
 test('reads the file name from Content-Disposition', 'positive', () => {

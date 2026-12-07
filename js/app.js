@@ -84,7 +84,7 @@ async function start() {
 
   registerServiceWorker();
 
-  // Shelfmaster opens books with `#read=<file URL>`, also in an already open tab.
+  // Shelfmaster opens books with `#shelfmaster=<id>` (or the older `#read=<file URL>`), also in an already open tab.
   openLinkedBook({ onClose: renderLibrary });
   window.addEventListener('hashchange', () => openLinkedBook({ onClose: renderLibrary }));
 }

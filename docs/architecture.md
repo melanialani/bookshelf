@@ -12,7 +12,7 @@
 | `scanner.js` | Import and rescan. Matches files to known books and marks missing ones. |
 | `folders.js` | Folders modal, add / import / rescan / relocate / remove, and the "can't open book" recovery dialog |
 | `library.js` | Library UI: shelves, categories, filters, search, sort, grid/list, selection, details |
-| `open-link.js` | Opens a book from `#read=<file URL>` (sent by Shelfmaster): downloads it into memory, matches it to a library book, or opens it as a guest |
+| `open-link.js` | Opens a book from a Shelfmaster link (`#shelfmaster=<id>` or the older `#read=<file URL>`): downloads it into memory, matches it to a library book, or opens it as a guest |
 | `reader.js` | epub.js reader shell: rendition, top/bottom bars, panels, TOC, tap/swipe/keys, progress saving. Exposes `api` to the reader feature modules. |
 | `reader-style.js` | **Pure.** Reader defaults, built-in themes, fonts, highlight colors, the CSS injected into book pages, and the reader surface CSS variables |
 | `reader-settings.js` | Display panel (Text / Colors / Layout / Controls tabs) |
@@ -81,7 +81,11 @@
 - Reading time counts the gaps between reader activity (page turns, taps, keys), each capped at 5 minutes; time with the app in the background doesn't count.
 
 ## Opening books from Shelfmaster
-- Shelfmaster (local EPUB manager, client 4005 / server 4010) has a **Read** button that opens `http://localhost:4008/#read=<file URL>`. The file URL carries a single-use token that expires after 2 minutes, so the link is removed from the address bar right away.
+- Shelfmaster (local EPUB manager, client 4005 / server 4010) has a **Read** button that opens `http://localhost:4008/#shelfmaster=<book id>` in a tab named per book. This link lasts: it can be bookmarked or reopened without Shelfmaster's UI, and it uses this origin's reader settings like any other book.
+- Each time such a link opens, Bookshelf calls the server directly, `POST http://localhost:4010/api/books/<id>/read-link` with `credentials: 'include'` (the browser's Shelfmaster login cookie; the server allows credentialed CORS from `http://localhost:4008` on that route only) and gets a single-use token that expires after 2 minutes. It then downloads `http://localhost:4010/api/reader-file/<token>`. (Not through the web app on 4005: its Vite proxy answers preflights itself without allowing credentials. The login cookie still comes along, since cookies are shared by every port of localhost.) No login → a toast with an **Open Shelfmaster** button; Shelfmaster not running or the book gone → an error toast.
+- The `#shelfmaster=` hash stays in the address bar while reading (a reload reopens the book) and is removed when the reader closes.
+- The older `#read=<file URL>` link (the URL already holds the token) still opens; it is removed from the address bar right away because it works once.
+- Settings and the library live per origin: `localhost:4008`, `127.0.0.1:4008` and the GitHub Pages copy are separate. Move them with a backup export and merge import.
 - The file is fetched into memory only, never stored. It opens as the library book with the same id, else the only book with the same file name (Shelfmaster edits metadata in place, which changes the id until a rescan).
 - No match: a guest session (`openReader(..., { isGuest: true })`). Progress saves find no record, and reading time, the location cache, highlights and bookmarks are skipped.
 
