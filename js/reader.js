@@ -493,7 +493,6 @@ function showLibraryView() {
   els.stage.replaceChildren();
   document.getElementById('library-view').hidden = false;
   document.body.classList.remove('is-reading');
-  document.title = 'Bookshelf';
   stopClock?.();
   setKeepAwake(false);
 }
@@ -517,7 +516,6 @@ export async function openReader(record, file, { onClose, isGuest = false }) {
   document.getElementById('library-view').hidden = true;
   els.view.hidden = false;
   document.body.classList.add('is-reading');
-  document.title = `${record.title} · Bookshelf`;
   history.pushState({ reader: record.id }, '');
   stopClock = startClock(els.statusClock);
   setKeepAwake(state.settings.reader.keepAwake);

@@ -1,5 +1,21 @@
 # Test results
 
+## 2026-12-07 — Tab title no longer shows the book title
+
+Environment: browser pane (Chromium) at `http://127.0.0.1:4008`. A generated EPUB (`makeEpub`) opened as a guest book, so nothing was saved.
+
+### Unit tests
+- **152 of 152 passed** (85 positive, 67 negative). `node --check` is clean. No new unit test: the title is set by `reader.js` DOM code, which the unit suite doesn't load; covered by the UI flow below.
+
+| Date | Suite / flow | Case | Kind | Expected | Actual | Result |
+|---|---|---|---|---|---|---|
+| 2026-12-07 | UI | Open a book titled "Secret Novel Title" | positive | Tab title stays "Bookshelf" | "Bookshelf" | PASS |
+| 2026-12-07 | UI | Same book, reader header | negative | Title still shown inside the reader | "Secret Novel Title" | PASS |
+| 2026-12-07 | UI | Close the reader | positive | Tab title "Bookshelf" | "Bookshelf" | PASS |
+
+### Not tested
+- Mobile preset and Firefox: the change only removes two `document.title` writes, with no layout effect.
+
 ## 2026-12-07 — Blurred covers with an eye button (`blurCovers` setting)
 
 Environment: browser pane (Chromium) at `http://127.0.0.1:4008`. The pane's `localhost:4008` database stopped answering (`indexedDB.open('web-reader')` hung, even after reopening the pane), so the UI flows ran on the `127.0.0.1` origin, which has its own storage. Pane responsive width (~615 px, dark) and the mobile preset (375×812, light). Three generated EPUBs went in through `scanEntries`: two with a cover, one without.
