@@ -1,0 +1,93 @@
+# Architecture
+
+## Modules (`js/`)
+| File | Responsibility |
+|---|---|
+| `app.js` | Bootstrap, opening books (with access recovery), service worker registration and update prompt |
+| `state.js` | In-memory library state (books, categories, roots, settings) plus change events. All writes go through here. |
+| `db.js` | IndexedDB wrapper |
+| `zip.js` | Random-access ZIP reader (`File.slice` + `DecompressionStream`). It reads only the entries it needs. |
+| `epub-meta.js` | EPUB metadata and cover thumbnail extraction, plus the stable book ID hash |
+| `sources.js` | File access: remembered folder handles (Chromium) or session-picked files (Firefox and others) |
+| `scanner.js` | Import and rescan. Matches files to known books and marks missing ones. |
+| `folders.js` | Folders modal, add / import / rescan / relocate / remove, and the "can't open book" recovery dialog |
+| `library.js` | Library UI: shelves, categories, filters, search, sort, grid/list, selection, details |
+| `reader.js` | epub.js reader shell: rendition, top/bottom bars, panels, TOC, tap/swipe/keys, progress saving. Exposes `api` to the reader feature modules. |
+| `reader-style.js` | **Pure.** Reader defaults, built-in themes, fonts, highlight colors, the CSS injected into book pages, and the reader surface CSS variables |
+| `reader-settings.js` | Display panel (Text / Colors / Layout / Controls tabs) |
+| `themes.js` | Built-in and saved themes (snapshot / apply / delete, with background-image clean-up) |
+| `assets.js` | Uploaded fonts and background images (store `assets`), validation, object URLs, backup encoding |
+| `annotations.js` | Highlights, underlines, notes, bookmarks: validation, storage, Markdown export (pure parts unit-tested) |
+| `reader-annotations.js` | Marks on the page, selection and mark popovers, bookmark toggle, bookmark / highlight lists |
+| `replace-rules.js` | **Pure engine** for find → replace rules (plain / whole word / regex, per book or global) plus rule storage |
+| `replace-panel.js` | Text replacement modal and rule editor |
+| `reader-search.js` | Full-book search panel (applies replacement rules, highlights the hit) |
+| `reader-device.js` | Keep screen on (Wake Lock), full screen, status-bar clock |
+| `categories.js` | Shared category actions and pickers (create, rename, delete, choose, `<select>`) |
+| `backup.js` | Export and import (merge / replace) of the library JSON |
+| `storage-guard.js` | Persistent storage request and backup-reminder status |
+| `settings.js` | Settings modal |
+| `morphology.js` | **Pure.** Cleans a picked word and lists base-form candidates ("studies" → "study") |
+| `dictionary.js` | Offline WordNet lookup: shard loading (own Cache Storage cache), `findEntries`, download / delete all |
+| `dictionary-view.js` | Dictionary window (search, senses, synonyms as links, pronounce, save to vocabulary) |
+| `vocabulary.js` | Saved words (store `vocabulary`): CSV, flashcard order, review results |
+| `vocabulary-view.js` | Vocabulary window: word list (search, export, delete) and flashcards |
+| `tts.js` | Web Speech wrapper: sentence splitting (pure), voices, `speak` / `stopSpeaking` |
+| `book-text.js` | Sentences of a book page as DOM ranges (Read aloud, dictionary example sentence) |
+| `reader-tts.js` | Read aloud: sentence loop, highlight (`::highlight(wr-tts)`), page turning, speed, sleep timer |
+| `reader-autoturn.js` | Auto page turn (page mode) and auto scroll (scroll mode) |
+| `reader-floating.js` | Shared parts of the reader's floating toolbar |
+| `reading-stats.js` | Reading time / pages per day and book (store `readingDays`): pure totals, streak, and the tracker used by the reader |
+| `stats-view.js` | Reading statistics window (stat cards, 14-day SVG chart, most read books) |
+| `colors.js` | **Pure.** Accent palette ids, fixed shelf / part-of-speech colors, `colorForName`, `toneStyle` |
+| `ui.js`, `icons.js`, `format.js` | Shared UI parts, icons, and number/date formatting (`id-ID` numbers, local `dayKey`, durations) |
+
+## IndexedDB `web-reader` (v3)
+| Store | Key | Content |
+|---|---|---|
+| `books` | `id` | Metadata, `rootId` + `path`, `fileName` + `fileSize`, `categoryId`, `cfi`, `progress`, `status`, `missing` |
+| `covers` | `id` | Small WebP thumbnail Blob (max 160×240) |
+| `roots` | `id` | Library folder: `name`, `mode` (`handle` / `folder` / `files`), `handle` (Chromium only) |
+| `categories` | `id` | `name`, `builtin` (`fav` = Favorites) |
+| `annotations` | `id` (index `bookId`) | `type` (`highlight` / `underline` / `bookmark`), `cfi`, `text`, `color`, `note`, `chapter`, `position`, timestamps |
+| `assets` | `id` | Uploaded font or background image: `kind` (`font` / `image`), `name`, `type`, `blob` |
+| `vocabulary` | `id` (= lowercase word) | v3. `word`, `pos`, `definition`, `sentence`, `bookId`, `bookTitle`, `addedAt`, `reviewedAt`, `reviewCount`, `known` |
+| `readingDays` | `id` (= `date|bookId`) | v3. `date` (local `YYYY-MM-DD`), `bookId`, `ms`, `pages` |
+| `locations` | `id` | epub.js location cache per opened book (used for progress %) |
+| `kv` | `key` | `settings` (incl. `reader`, `customThemes`, `replaceRules`), `lastBackupAt`, `lastChangeAt`, `backupSnoozeUntil` |
+
+## Backup file (format 3)
+- JSON with `app: "web-reader"`, `format`, `books`, `categories`, `roots` (without folder handles), `annotations`, `assets` (base64 data URLs), `vocabulary`, `readingDays`, `settings`.
+- Format 1 and 2 files still restore (missing lists count as empty). Newer formats are refused with an "update the app" message.
+- Merge: categories match by id or name; the newer `lastReadAt` wins progress; existing roots, notes and assets are kept; a word reviewed more recently in the backup wins; for the same day and book the longer reading time wins (never added, so restoring twice doesn't double it).
+
+## Offline dictionary
+- Built from Open English WordNet 2025 (CC BY 4.0) by `tools/build_dictionary.py` into `data/dict/<first two letters>.json` (528 files, about 23 MB) plus `meta.json`. The raw download stays in `tools/.cache/` (ignored).
+- Record: `{ p: IPA, s: [[pos, definition, examples, synonyms, antonyms]], f: [base words of an irregular form] }`.
+- Files load on first lookup and stay in the Cache Storage cache `web-reader-dict-2025` (not the app cache: the service worker skips `/data/dict/`). Settings › Dictionary downloads all files for offline use or deletes them. At most 24 parsed files stay in memory.
+
+## Reader rendering notes
+- Book pages are transparent; the reader container paints the color / background image, so themes and images work for every book.
+- `.reader-stage` uses `color-scheme: light` to match the book iframe; otherwise Chrome paints an opaque white canvas behind it in dark mode.
+- epub.js may land one spread early when jumping into a section that is not loaded yet. `displayAt()` in `reader.js` displays CFI targets twice.
+- epub.js accepts one class token per annotation (`wr-highlight`, `wr-underline`, `wr-search-hit`).
+- Replacement rules run in the content hook (text nodes only) before the CSS is injected, and in search.
+- Read aloud speaks one sentence at a time (long utterances get cut off on some browsers) and remembers the last spoken sentence by section and index, so scroll mode never repeats or skips one.
+- Reading time counts the gaps between reader activity (page turns, taps, keys), each capped at 5 minutes; time with the app in the background doesn't count.
+
+## Tests
+- `tests/index.html` runs every `tests/*.test.js` suite against a separate database (`web-reader-test`), resetting it before each test.
+- Each suite has positive and negative cases. Results are written to `docs/test-results.md`.
+
+## Book identity and moved files
+- `id = hash(identifier | title | authors | fileSize)`.
+- When rescanning, a file is matched in this order:
+  1. Same root and path with the same size.
+  2. Same file name and size anywhere in the library.
+  3. Same `id` (parsed from metadata).
+- Books of the scanned root that were not found get `missing: true`. Nothing is deleted.
+
+## Storage budget for about 4,000 books
+- Metadata is roughly 1–3 KB per book. Thumbnails are roughly 5–8 KB each.
+- In total that is about 30–45 MB. Book files are never copied.
+- Uploaded fonts and background images are limited to 8 MB each.
